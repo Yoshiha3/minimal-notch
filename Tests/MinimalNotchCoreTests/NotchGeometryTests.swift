@@ -85,4 +85,21 @@ struct NotchGeometryTests {
         #expect(NotchGeometry.hitTest(point: CGPoint(x: 756, y: 910), layout: layout, mode: .notifying(notification)))
         #expect(!NotchGeometry.hitTest(point: CGPoint(x: 756, y: 850), layout: layout, mode: .notifying(notification)))
     }
+
+    @Test("expandedSize指定時はタブごとの展開矩形が中央揃えで計算される")
+    func calculatesCustomExpandedSize() {
+        let layout = NotchGeometry.calculate(
+            screen: macBookScreen,
+            config: .default,
+            expandedSize: CGSize(width: 440, height: 188)
+        )
+        #expect(layout != nil)
+        guard let layout else { return }
+
+        // notchRect.midX = 756, width = 440 -> x = 756 - 220 = 536
+        // topY = 982, height = 188 -> y = 982 - 188 = 794
+        #expect(layout.expandedRect == CGRect(x: 536, y: 794, width: 440, height: 188))
+        #expect(NotchGeometry.hitTest(point: CGPoint(x: 550, y: 810), layout: layout, mode: .expanded))
+        #expect(!NotchGeometry.hitTest(point: CGPoint(x: 550, y: 790), layout: layout, mode: .expanded))
+    }
 }
