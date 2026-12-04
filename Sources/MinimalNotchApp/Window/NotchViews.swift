@@ -1,0 +1,193 @@
+import MinimalNotchCore
+import MinimalNotchWidgets
+import Observation
+import SwiftUI
+
+@MainActor
+@Observable
+final class NotchViewModel {
+    var mode: NotchMode = .hidden
+    var compactItems: [NotchCompactItem] = []
+    var layout: NotchLayout?
+    var widgets: [any NotchWidget] = []
+}
+
+struct NotchPanelShape: Shape {
+    var bottomCornerRadius: CGFloat
+
+    var animatableData: CGFloat {
+        get { bottomCornerRadius }
+        set { bottomCornerRadius = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let r = min(bottomCornerRadius, rect.width / 2, rect.height)
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.maxX - r, y: rect.maxY),
+            control: CGPoint(x: rect.maxX, y: rect.maxY)
+        )
+        path.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.minX, y: rect.maxY - r),
+            control: CGPoint(x: rect.minX, y: rect.maxY)
+        )
+        path.closeSubpath()
+        return path
+    }
+}
+
+struct NotchExpandedContainerView: View {
+    let viewModel: NotchViewModel
+    let onQuit: () -> Void
+
+    private var notchHeight: CGFloat {
+        viewModel.layout?.notchRect.height ?? 32
+    }
+
+    private var notchWidth: CGFloat {
+        viewModel.layout?.notchRect.width ?? 200
+    }
+
+    private var targetSize: CGSize {
+        guard let layout = viewModel.layout else {
+            return CGSize(width: notchWidth, height: notchHeight)
+        }
+        switch viewModel.mode {
+        case .hidden, .compact:
+            return layout.notchRect.size
+        case .notifying:
+            return layout.notificationRect.size
+        case .expanded:
+            return layout.expandedRect.size
+        }
+    }
+
+    private var isVisible: Bool {
+        switch viewModel.mode {
+        case .expanded, .notifying: true
+        case .hidden, .compact: false
+        }
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Color.clear
+
+            VStack(spacing: 0) {
+                // 物理ノッチと重なる上部余白を確保しつつ、展開時のみ右端に控えめな終了メニューを配置
+                HStack {
+                    Spacer()
+                    if case .expanded = viewModel.mode {
+                        Menu {
+                            Button("minimal-notch を終了", action: onQuit)
+                        } label: {
+                            Image(systemName: "ellipsis")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.55))
+                                .frame(width: 24, height: 20)
+                                .contentShape(Rectangle())
+                        }
+                        .menuStyle(.borderlessButton)
+                        .menuIndicator(.hidden)
+                        .padding(.trailing, 10)
+                    }
+                }
+                .frame(height: notchHeight)
+
+                Group {
+                    switch viewModel.mode {
+                    case .expanded:
+                        HStack(spacing: 12) {
+                            ForEach(viewModel.widgets, id: \.id) { widget in
+                                widget.makeExpandedView()
+                            }
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
+
+                    case .notifying(let notification):
+                        NotchNotificationBannerView(notification: notification)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
+
+                    case .hidden, .compact:
+                        EmptyView()
+                    }
+                }
+            }
+            .frame(width: targetSize.width, height: targetSize.height, alignment: .top)
+            .background(Color.black)
+            .clipShape(NotchPanelShape(bottomCornerRadius: isVisible ? 20 : 8))
+            .opacity(isVisible ? 1 : 0)
+            .contextMenu {
+                Button("minimal-notch を終了", action: onQuit)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .animation(.spring(response: 0.28, dampingFraction: 0.84), value: viewModel.mode)
+    }
+}
+
+private struct NotchNotificationBannerView: View {
+    let notification: NotchNotification
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: notification.iconName)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 28, height: 28)
+                .background(.white.opacity(0.14), in: Circle())
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(notification.title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                if let subtitle = notification.subtitle {
+                    Text(subtitle)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.75))
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+    }
+}
+
+struct CompactRightStatusView: View {
+    let viewModel: NotchViewModel
+
+    private var shouldShow: Bool {
+        viewModel.mode == .compact && !viewModel.compactItems.isEmpty
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if shouldShow {
+                ForEach(viewModel.compactItems) { item in
+                    HStack(spacing: 4) {
+                        Image(systemName: item.iconName)
+                            .font(.system(size: 11, weight: .semibold))
+                        Text(item.text)
+                            .font(.system(size: 12, weight: .medium, design: .rounded))
+                            .monospacedDigit()
+                    }
+                    .foregroundStyle(.primary.opacity(item.isDimmed ? 0.55 : 0.92))
+                    .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .opacity(shouldShow ? 1 : 0)
+        .animation(.easeInOut(duration: 0.18), value: shouldShow)
+    }
+}
