@@ -13,27 +13,55 @@ final class NotchViewModel {
 }
 
 struct NotchPanelShape: Shape {
+    var topCornerRadius: CGFloat
     var bottomCornerRadius: CGFloat
 
-    var animatableData: CGFloat {
-        get { bottomCornerRadius }
-        set { bottomCornerRadius = newValue }
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(topCornerRadius, bottomCornerRadius) }
+        set {
+            topCornerRadius = newValue.first
+            bottomCornerRadius = newValue.second
+        }
     }
 
     func path(in rect: CGRect) -> Path {
-        let r = min(bottomCornerRadius, rect.width / 2, rect.height)
+        guard rect.width > 0, rect.height > 0 else {
+            return Path()
+        }
+
+        let desiredTop = max(0, topCornerRadius)
+        let desiredBottom = max(0, bottomCornerRadius)
+        let radiusSum = desiredTop + desiredBottom
+        // 開閉アニメーション中に高さ・幅が小さくなっても角丸が破綻しないよう比率を保って縮小する
+        let scale: CGFloat = radiusSum > 0
+            ? min(1, rect.height / radiusSum, (rect.width / 2) / radiusSum)
+            : 1
+
+        let tr = desiredTop * scale
+        let br = desiredBottom * scale
+
         var path = Path()
         path.move(to: CGPoint(x: rect.minX, y: rect.minY))
         path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
+        // 上部はベゼルへ滑らかに繋がる外向きの丸み（逆R）を描く
         path.addQuadCurve(
-            to: CGPoint(x: rect.maxX - r, y: rect.maxY),
-            control: CGPoint(x: rect.maxX, y: rect.maxY)
+            to: CGPoint(x: rect.maxX - tr, y: rect.minY + tr),
+            control: CGPoint(x: rect.maxX - tr, y: rect.minY)
         )
-        path.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.maxX - tr, y: rect.maxY - br))
         path.addQuadCurve(
-            to: CGPoint(x: rect.minX, y: rect.maxY - r),
-            control: CGPoint(x: rect.minX, y: rect.maxY)
+            to: CGPoint(x: rect.maxX - tr - br, y: rect.maxY),
+            control: CGPoint(x: rect.maxX - tr, y: rect.maxY)
+        )
+        path.addLine(to: CGPoint(x: rect.minX + tr + br, y: rect.maxY))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.minX + tr, y: rect.maxY - br),
+            control: CGPoint(x: rect.minX + tr, y: rect.maxY)
+        )
+        path.addLine(to: CGPoint(x: rect.minX + tr, y: rect.minY + tr))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.minX, y: rect.minY),
+            control: CGPoint(x: rect.minX + tr, y: rect.minY)
         )
         path.closeSubpath()
         return path
@@ -41,6 +69,11 @@ struct NotchPanelShape: Shape {
 }
 
 struct NotchExpandedContainerView: View {
+    private static let expandedTopCornerRadius: CGFloat = 14
+    private static let collapsedTopCornerRadius: CGFloat = 7
+    private static let expandedBottomCornerRadius: CGFloat = 20
+    private static let collapsedBottomCornerRadius: CGFloat = 10
+
     let viewModel: NotchViewModel
     let onQuit: () -> Void
 
@@ -129,10 +162,16 @@ struct NotchExpandedContainerView: View {
                     }
                 }
             }
+            .padding(.horizontal, Self.expandedTopCornerRadius)
             .frame(width: contentSize.width, height: contentSize.height, alignment: .top)
             .frame(width: targetSize.width, height: targetSize.height, alignment: .top)
             .background(Color.black)
-            .clipShape(NotchPanelShape(bottomCornerRadius: isVisible ? 20 : 10))
+            .clipShape(
+                NotchPanelShape(
+                    topCornerRadius: isVisible ? Self.expandedTopCornerRadius : Self.collapsedTopCornerRadius,
+                    bottomCornerRadius: isVisible ? Self.expandedBottomCornerRadius : Self.collapsedBottomCornerRadius
+                )
+            )
             .contextMenu {
                 Button("minimal-notch を終了", action: onQuit)
             }
