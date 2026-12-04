@@ -31,7 +31,7 @@ swift run
 # .app バンドルを生成（dist/MinimalNotch.app）
 ./scripts/build-app.sh
 
-# .app バンドルを生成して /Applications/MinimalNotch.app へインストール
+# .app バンドルを生成して /Applications/MinimalNotch.app へ上書き＆自動再起動（初回インストール・アップデート兼用）
 ./scripts/build-app.sh --install
 ```
 
