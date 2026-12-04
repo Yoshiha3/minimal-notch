@@ -2,8 +2,22 @@ import AppKit
 import SwiftUI
 
 final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+    var shouldAcceptHitAtScreenPoint: ((CGPoint) -> Bool)?
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
         true
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        if let shouldAcceptHitAtScreenPoint, let window {
+            let localPoint = convert(point, from: superview)
+            let windowPoint = convert(localPoint, to: nil)
+            let screenPoint = window.convertPoint(toScreen: windowPoint)
+            guard shouldAcceptHitAtScreenPoint(screenPoint) else {
+                return nil
+            }
+        }
+        return super.hitTest(point)
     }
 }
 

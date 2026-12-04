@@ -102,4 +102,52 @@ struct NotchGeometryTests {
         #expect(NotchGeometry.hitTest(point: CGPoint(x: 550, y: 810), layout: layout, mode: .expanded))
         #expect(!NotchGeometry.hitTest(point: CGPoint(x: 550, y: 790), layout: layout, mode: .expanded))
     }
+
+    @Test("panelContainerRectは選択タブが変わっても全タブの最大サイズで一定になる")
+    func calculatesFixedPanelContainerRectAcrossTabs() {
+        let tabSizes = [
+            CGSize(width: 340, height: 178),
+            CGSize(width: 440, height: 188),
+        ]
+        let smallTabLayout = NotchGeometry.calculate(
+            screen: macBookScreen,
+            config: .default,
+            expandedSize: tabSizes[0]
+        )!
+        let largeTabLayout = NotchGeometry.calculate(
+            screen: macBookScreen,
+            config: .default,
+            expandedSize: tabSizes[1]
+        )!
+
+        let smallContainer = NotchGeometry.panelContainerRect(
+            layout: smallTabLayout,
+            candidateSizes: tabSizes
+        )
+        let largeContainer = NotchGeometry.panelContainerRect(
+            layout: largeTabLayout,
+            candidateSizes: tabSizes
+        )
+
+        let expected = CGRect(x: 536, y: 794, width: 440, height: 188)
+        #expect(smallContainer == expected)
+        #expect(largeContainer == expected)
+    }
+
+    @Test("panelContainerRectは通知矩形やノッチ矩形より小さくならない")
+    func panelContainerRectIncludesNotificationAndNotch() {
+        let config = NotchConfig(
+            expandedSize: CGSize(width: 240, height: 120),
+            notificationSize: CGSize(width: 360, height: 90)
+        )
+        let layout = NotchGeometry.calculate(screen: macBookScreen, config: config)!
+
+        let container = NotchGeometry.panelContainerRect(
+            layout: layout,
+            candidateSizes: [CGSize(width: 100, height: 20)]
+        )
+
+        // 幅は notificationSize(360)、高さは expandedSize(120) を包含する
+        #expect(container == CGRect(x: 576, y: 862, width: 360, height: 120))
+    }
 }

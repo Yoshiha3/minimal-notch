@@ -101,6 +101,31 @@ public enum NotchGeometry {
         )
     }
 
+    public static func panelContainerRect(
+        layout: NotchLayout,
+        candidateSizes: [CGSize]
+    ) -> CGRect {
+        let baseWidth = max(
+            layout.notchRect.width,
+            layout.expandedRect.width,
+            layout.notificationRect.width
+        )
+        let baseHeight = max(
+            layout.notchRect.height,
+            layout.expandedRect.height,
+            layout.notificationRect.height
+        )
+        let maxWidth = candidateSizes.reduce(baseWidth) { max($0, $1.width) }
+        let maxHeight = candidateSizes.reduce(baseHeight) { max($0, $1.height) }
+
+        return CGRect(
+            x: layout.notchRect.midX - maxWidth / 2,
+            y: layout.notchRect.maxY - maxHeight,
+            width: maxWidth,
+            height: maxHeight
+        )
+    }
+
     public static func hitTest(
         point: CGPoint,
         layout: NotchLayout,

@@ -8,7 +8,6 @@ final class NotchWindowController {
     private let viewModel = NotchViewModel()
     private var expandedPanel: NotchPanel?
     private var compactPanel: NotchPanel?
-    private var panelFrameShrinkTask: Task<Void, Never>?
 
     private let onSelectTab: (String) -> Void
     private let onTogglePin: () -> Void
@@ -37,8 +36,11 @@ final class NotchWindowController {
             return
         }
 
-        ensurePanels(for: layout)
-        updateExpandedPanelFrame(to: layout.expandedRect)
+        let panelRect = expandedPanelContainerRect(for: layout)
+        ensurePanels(for: layout, expandedPanelRect: panelRect)
+        if let expandedPanel, expandedPanel.frame != panelRect {
+            expandedPanel.setFrame(panelRect, display: true)
+        }
         compactPanel?.setFrame(layout.compactRightRect, display: true)
         applyPanelVisibility(for: viewModel.mode)
     }
@@ -51,10 +53,17 @@ final class NotchWindowController {
         applyPanelVisibility(for: state.mode)
     }
 
-    private func ensurePanels(for layout: NotchLayout) {
+    private func expandedPanelContainerRect(for layout: NotchLayout) -> CGRect {
+        NotchGeometry.panelContainerRect(
+            layout: layout,
+            candidateSizes: viewModel.tabs.map(\.expandedSize)
+        )
+    }
+
+    private func ensurePanels(for layout: NotchLayout, expandedPanelRect: CGRect) {
         if expandedPanel == nil {
-            let panel = NotchPanel(contentRect: layout.expandedRect)
-            panel.contentView = FirstMouseHostingView(
+            let panel = NotchPanel(contentRect: expandedPanelRect)
+            let hostingView = FirstMouseHostingView(
                 rootView: NotchExpandedContainerView(
                     viewModel: viewModel,
                     onSelectTab: onSelectTab,
@@ -62,6 +71,18 @@ final class NotchWindowController {
                     onQuit: onQuit
                 )
             )
+            // ウィンドウ枠を最大サイズで固定しているため、表示領域外の透明余白は背後に透過する
+            hostingView.shouldAcceptHitAtScreenPoint = { [weak self] screenPoint in
+                guard let self, let currentLayout = self.viewModel.layout else {
+                    return false
+                }
+                return NotchGeometry.hitTest(
+                    point: screenPoint,
+                    layout: currentLayout,
+                    mode: self.viewModel.mode
+                )
+            }
+            panel.contentView = hostingView
             panel.ignoresMouseEvents = true
             panel.orderFrontRegardless()
             expandedPanel = panel
@@ -75,34 +96,6 @@ final class NotchWindowController {
             panel.ignoresMouseEvents = true
             panel.orderFrontRegardless()
             compactPanel = panel
-        }
-    }
-
-    private func updateExpandedPanelFrame(to targetRect: CGRect) {
-        guard let expandedPanel else { return }
-        panelFrameShrinkTask?.cancel()
-        panelFrameShrinkTask = nil
-
-        let currentFrame = expandedPanel.frame
-        let isHiddenOrResting = viewModel.mode == .hidden || viewModel.mode == .compact
-        let isGrowing = targetRect.width > currentFrame.width || targetRect.height > currentFrame.height
-
-        if isHiddenOrResting || isGrowing || currentFrame == targetRect {
-            expandedPanel.setFrame(targetRect, display: true)
-            return
-        }
-
-        // タブ縮小時はスプリングアニメーション完了までウィンドウ領域を維持して端のクリップを防ぐ
-        panelFrameShrinkTask = Task { [weak self] in
-            do {
-                try await Task.sleep(for: .milliseconds(280))
-            } catch {
-                return
-            }
-            guard !Task.isCancelled, let self, let latestRect = self.viewModel.layout?.expandedRect else {
-                return
-            }
-            self.expandedPanel?.setFrame(latestRect, display: true)
         }
     }
 
@@ -126,7 +119,6 @@ final class NotchWindowController {
     }
 
     private func hideAllPanels() {
-        panelFrameShrinkTask?.cancel()
         expandedPanel?.orderOut(nil)
         compactPanel?.orderOut(nil)
     }
