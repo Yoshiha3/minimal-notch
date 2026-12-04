@@ -14,12 +14,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         NSApp.setActivationPolicy(.accessory)
 
+        let pomodoro = PomodoroWidget()
+        let systemMonitor = SystemMonitorWidget()
+
         let widgets: [any NotchWidget] = [
-            PomodoroWidget()
+            pomodoro,
+            systemMonitor,
+        ]
+
+        let tabs: [NotchTab] = [
+            NotchTab(
+                id: "pomodoro",
+                title: "ポモドーロ",
+                iconName: "timer",
+                widgetIDs: [pomodoro.id],
+                expandedSize: CGSize(width: 340, height: 178)
+            ),
+            NotchTab(
+                id: "system-monitor",
+                title: "システム",
+                iconName: "gauge.with.dots.needle.33percent",
+                widgetIDs: [systemMonitor.id],
+                expandedSize: CGSize(width: 440, height: 188)
+            ),
         ]
 
         let coordinator = NotchCoordinator(
             config: .default,
+            tabs: tabs,
             widgets: widgets,
             onQuit: {
                 NSApp.terminate(nil)

@@ -5,26 +5,40 @@ import MinimalNotchWidgets
 @MainActor
 final class NotchCoordinator {
     private let config: NotchConfig
+    private let tabs: [NotchTab]
     private let widgets: [any NotchWidget]
-    private let windowController: NotchWindowController
+    private var windowController: NotchWindowController!
     private let soundPlayer: any SoundPlaying
 
     private var layout: NotchLayout?
-    private var state = NotchState()
+    private var state: NotchState
     private var mouseTracker: MouseTracker?
     private var notificationDismissTask: Task<Void, Never>?
     private var screenObserver: NSObjectProtocol?
 
     init(
         config: NotchConfig = .default,
+        tabs: [NotchTab],
         widgets: [any NotchWidget],
         soundPlayer: any SoundPlaying = SystemSoundPlayer(),
         onQuit: @escaping () -> Void
     ) {
         self.config = config
+        self.tabs = tabs
         self.widgets = widgets
         self.soundPlayer = soundPlayer
-        self.windowController = NotchWindowController(widgets: widgets, onQuit: onQuit)
+        self.state = NotchState(selectedTabID: tabs.first?.id)
+        self.windowController = NotchWindowController(
+            tabs: tabs,
+            widgets: widgets,
+            onSelectTab: { [weak self] tabID in
+                self?.dispatch(.selectTab(tabID))
+            },
+            onTogglePin: { [weak self] in
+                self?.dispatch(.togglePin)
+            },
+            onQuit: onQuit
+        )
     }
 
     func start() {
@@ -50,6 +64,15 @@ final class NotchCoordinator {
         }
     }
 
+    private var activeTab: NotchTab? {
+        if let selectedTabID = state.selectedTabID,
+           let match = tabs.first(where: { $0.id == selectedTabID })
+        {
+            return match
+        }
+        return tabs.first
+    }
+
     private func bindWidgets() {
         for widget in widgets {
             widget.onCompactItemChanged = { [weak self] _ in
@@ -68,7 +91,10 @@ final class NotchCoordinator {
     }
 
     private func refreshScreenLayout() {
-        layout = ScreenDetector.detectNotchLayout(config: config)
+        layout = ScreenDetector.detectNotchLayout(
+            config: config,
+            expandedSize: activeTab?.expandedSize
+        )
         windowController.updateLayout(layout)
         windowController.render(state: state)
     }
@@ -93,11 +119,14 @@ final class NotchCoordinator {
     }
 
     private func dispatch(_ event: NotchEvent) {
+        let previousTabID = state.selectedTabID
         let (nextState, effects) = NotchStateMachine.reduce(state: state, event: event)
         let didStateChange = nextState != state
         state = nextState
 
-        if didStateChange {
+        if nextState.selectedTabID != previousTabID {
+            refreshScreenLayout()
+        } else if didStateChange {
             windowController.render(state: state)
         }
 

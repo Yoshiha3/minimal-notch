@@ -7,9 +7,24 @@ import SwiftUI
 @Observable
 final class NotchViewModel {
     var mode: NotchMode = .hidden
+    var isPinned: Bool = false
     var compactItems: [NotchCompactItem] = []
     var layout: NotchLayout?
-    var widgets: [any NotchWidget] = []
+    var tabs: [NotchTab] = []
+    var selectedTabID: String?
+    var widgetsByID: [String: any NotchWidget] = [:]
+
+    var activeTab: NotchTab? {
+        if let selectedTabID, let match = tabs.first(where: { $0.id == selectedTabID }) {
+            return match
+        }
+        return tabs.first
+    }
+
+    var activeWidgets: [any NotchWidget] {
+        guard let activeTab else { return [] }
+        return activeTab.widgetIDs.compactMap { widgetsByID[$0] }
+    }
 }
 
 struct NotchPanelShape: Shape {
@@ -75,6 +90,8 @@ struct NotchExpandedContainerView: View {
     private static let collapsedBottomCornerRadius: CGFloat = 10
 
     let viewModel: NotchViewModel
+    let onSelectTab: (String) -> Void
+    let onTogglePin: () -> Void
     let onQuit: () -> Void
 
     private var notchHeight: CGFloat {
@@ -128,22 +145,44 @@ struct NotchExpandedContainerView: View {
             Color.clear
 
             VStack(spacing: 0) {
-                // 物理ノッチと重なる上部余白を確保しつつ、展開時のみ右端に控えめな終了メニューを配置
-                HStack {
+                // 物理ノッチと重なる上部余白を確保しつつ、展開時のみ右端にピン留め・終了メニューを配置
+                HStack(spacing: 2) {
                     Spacer()
                     if case .expanded = viewModel.mode {
+                        Button(action: onTogglePin) {
+                            Image(systemName: viewModel.isPinned ? "pin.fill" : "pin")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(
+                                    viewModel.isPinned
+                                        ? Color(red: 1.0, green: 0.68, blue: 0.28)
+                                        : .white.opacity(0.55)
+                                )
+                                .frame(width: 22, height: 20)
+                                .background(
+                                    viewModel.isPinned
+                                        ? Color(red: 1.0, green: 0.68, blue: 0.28).opacity(0.18)
+                                        : .clear,
+                                    in: RoundedRectangle(cornerRadius: 5)
+                                )
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(viewModel.isPinned ? "ピン留めを解除" : "パネルをピン留め")
+
                         Menu {
+                            Button(viewModel.isPinned ? "ピン留めを解除" : "パネルをピン留め", action: onTogglePin)
+                            Divider()
                             Button("minimal-notch を終了", action: onQuit)
                         } label: {
                             Image(systemName: "ellipsis")
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(.white.opacity(0.55))
-                                .frame(width: 24, height: 20)
+                                .frame(width: 22, height: 20)
                                 .contentShape(Rectangle())
                         }
                         .menuStyle(.borderlessButton)
                         .menuIndicator(.hidden)
-                        .padding(.trailing, 10)
+                        .padding(.trailing, 4)
                     }
                 }
                 .frame(height: notchHeight)
@@ -153,10 +192,21 @@ struct NotchExpandedContainerView: View {
                         NotchNotificationBannerView(notification: notification)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else {
-                        HStack(spacing: 12) {
-                            ForEach(viewModel.widgets, id: \.id) { widget in
-                                widget.makeExpandedView()
+                        VStack(spacing: 0) {
+                            if viewModel.tabs.count > 1 {
+                                NotchTabBarView(
+                                    tabs: viewModel.tabs,
+                                    selectedTabID: viewModel.activeTab?.id,
+                                    onSelectTab: onSelectTab
+                                )
                             }
+
+                            HStack(spacing: 12) {
+                                ForEach(viewModel.activeWidgets, id: \.id) { widget in
+                                    widget.makeExpandedView()
+                                }
+                            }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
@@ -173,11 +223,52 @@ struct NotchExpandedContainerView: View {
                 )
             )
             .contextMenu {
+                Button(viewModel.isPinned ? "ピン留めを解除" : "パネルをピン留め", action: onTogglePin)
+                Divider()
                 Button("minimal-notch を終了", action: onQuit)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(.spring(response: 0.25, dampingFraction: 0.86), value: viewModel.mode)
+        .animation(.spring(response: 0.25, dampingFraction: 0.86), value: viewModel.selectedTabID)
+    }
+}
+
+private struct NotchTabBarView: View {
+    let tabs: [NotchTab]
+    let selectedTabID: String?
+    let onSelectTab: (String) -> Void
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(tabs) { tab in
+                let isSelected = tab.id == selectedTabID
+                Button {
+                    onSelectTab(tab.id)
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: tab.iconName)
+                            .font(.system(size: 10, weight: .semibold))
+                        Text(tab.title)
+                            .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                    }
+                    .foregroundStyle(isSelected ? .white : .white.opacity(0.55))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(
+                        isSelected ? .white.opacity(0.16) : .clear,
+                        in: Capsule()
+                    )
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 4)
+        .padding(.vertical, 2)
+        .background(.white.opacity(0.06), in: Capsule())
+        .padding(.top, 2)
+        .padding(.bottom, 6)
     }
 }
 
