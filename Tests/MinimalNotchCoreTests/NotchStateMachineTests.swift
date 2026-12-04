@@ -161,4 +161,17 @@ struct NotchStateMachineTests {
         #expect(next.mode == .expanded)
         #expect(effects.isEmpty)
     }
+
+    @Test("acceptsMouseEventsは展開・通知中でホバーしている間のみtrueになる")
+    func acceptsMouseEventsReflectsHoveringState() {
+        let notification = NotchNotification(iconName: "timer", title: "完了")
+
+        #expect(NotchState(mode: .hidden, isHovering: false).acceptsMouseEvents == false)
+        #expect(NotchState(mode: .compact, isHovering: false).acceptsMouseEvents == false)
+        #expect(NotchState(mode: .expanded, isHovering: true, isPinned: false).acceptsMouseEvents == true)
+        #expect(NotchState(mode: .expanded, isHovering: true, isPinned: true).acceptsMouseEvents == true)
+        // ピン留め中でもカーソルが表示矩形外へ出たら背後にマウス透過する
+        #expect(NotchState(mode: .expanded, isHovering: false, isPinned: true).acceptsMouseEvents == false)
+        #expect(NotchState(mode: .notifying(notification), isHovering: false).acceptsMouseEvents == false)
+    }
 }

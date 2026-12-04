@@ -14,6 +14,15 @@ public struct NotchState: Equatable, Sendable {
     public var selectedTabID: String?
     public var compactItems: [NotchCompactItem]
 
+    public var acceptsMouseEvents: Bool {
+        switch mode {
+        case .expanded, .notifying:
+            isHovering
+        case .hidden, .compact:
+            false
+        }
+    }
+
     public init(
         mode: NotchMode = .hidden,
         isHovering: Bool = false,

@@ -95,6 +95,23 @@ final class NotchCoordinator {
             config: config,
             expandedSize: activeTab?.expandedSize
         )
+        if let layout {
+            let isInside = NotchGeometry.hitTest(
+                point: NSEvent.mouseLocation,
+                layout: layout,
+                mode: state.mode
+            )
+            if isInside != state.isHovering {
+                let (nextState, effects) = NotchStateMachine.reduce(
+                    state: state,
+                    event: .hoverChanged(isInside)
+                )
+                state = nextState
+                for effect in effects {
+                    handleEffect(effect)
+                }
+            }
+        }
         windowController.updateLayout(layout)
         windowController.render(state: state)
     }

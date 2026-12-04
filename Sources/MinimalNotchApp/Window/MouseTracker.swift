@@ -16,18 +16,25 @@ final class MouseTracker {
         let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged]
 
         globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] _ in
-            let location = NSEvent.mouseLocation
-            Task { @MainActor in
-                self?.onMouseMoved(location)
-            }
+            self?.emitCurrentLocation()
         }
 
         localMonitor = NSEvent.addLocalMonitorForEvents(matching: mask) { [weak self] event in
-            let location = NSEvent.mouseLocation
-            Task { @MainActor in
+            self?.emitCurrentLocation()
+            return event
+        }
+    }
+
+    private nonisolated func emitCurrentLocation() {
+        let location = NSEvent.mouseLocation
+        if Thread.isMainThread {
+            MainActor.assumeIsolated {
+                self.onMouseMoved(location)
+            }
+        } else {
+            Task { @MainActor [weak self] in
                 self?.onMouseMoved(location)
             }
-            return event
         }
     }
 

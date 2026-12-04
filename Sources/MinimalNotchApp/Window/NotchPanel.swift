@@ -45,6 +45,7 @@ final class NotchPanel: NSPanel {
         hasShadow = false
         isMovable = false
         hidesOnDeactivate = false
+        acceptsMouseMovedEvents = true
     }
 
     override var canBecomeKey: Bool { false }

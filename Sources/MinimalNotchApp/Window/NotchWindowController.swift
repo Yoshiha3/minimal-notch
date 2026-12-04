@@ -8,6 +8,7 @@ final class NotchWindowController {
     private let viewModel = NotchViewModel()
     private var expandedPanel: NotchPanel?
     private var compactPanel: NotchPanel?
+    private var acceptsMouseEvents: Bool = false
 
     private let onSelectTab: (String) -> Void
     private let onTogglePin: () -> Void
@@ -50,6 +51,7 @@ final class NotchWindowController {
         viewModel.isPinned = state.isPinned
         viewModel.selectedTabID = state.selectedTabID
         viewModel.compactItems = state.compactItems
+        acceptsMouseEvents = state.acceptsMouseEvents
         applyPanelVisibility(for: state.mode)
     }
 
@@ -104,7 +106,8 @@ final class NotchWindowController {
 
         switch mode {
         case .expanded, .notifying:
-            expandedPanel?.ignoresMouseEvents = false
+            // WindowServerレベルで透明余白を背後のアプリへ透過させるため、表示領域内ホバー時のみイベントを受け取る
+            expandedPanel?.ignoresMouseEvents = !acceptsMouseEvents
             expandedPanel?.orderFrontRegardless()
             compactPanel?.orderOut(nil)
 
