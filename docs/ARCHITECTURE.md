@@ -34,7 +34,7 @@ MinimalNotchEntry (@main)
          ├─ refreshScreenLayout()
          │   ├─ ScreenDetector.detectNotchLayout(expandedSize:)// 物理ノッチ搭載画面を検出
          │   │   └─ NotchGeometry.calculate(screen:config:expandedSize:) // [Core純粋関数]
-         │   └─ NotchWindowController.updateLayout()           // 非アクティブNotchPanel配置（拡大即時・縮小遅延）
+         │   └─ NotchWindowController.updateLayout()           // 非アクティブNotchPanel配置（最大サイズ固定・余白ヒット透過）
          │       ├─ expandedPanel (NotchExpandedContainerView) // タブバー + ピン留め + 終了メニュー + ウィジェット
          │       └─ compactPanel (CompactRightStatusView)      // ノッチ右側・背景なしパネル
          ├─ observeScreenChanges()                             // ディスプレイ構成変更時にレイアウト再計算
@@ -81,13 +81,13 @@ SystemMonitorWidget (NotchWidget)
 テスト容易性を高めるため、以下のように責務を明確に分ける。
 
 - **純粋関数・値型（ユニットテスト必須）**:
-  - `NotchGeometry`: 画面フレーム・`safeAreaInsets`・左右補助領域・タブ別展開サイズから物理ノッチ矩形、右側コンパクト領域、展開・通知パネル矩形、ヒット判定を計算
+  - `NotchGeometry`: 画面フレーム・`safeAreaInsets`・左右補助領域・タブ別展開サイズから物理ノッチ矩形、右側コンパクト領域、展開・通知パネル矩形、固定ウィンドウ矩形、ヒット判定を計算
   - `NotchStateMachine`: `(現在状態, イベント) -> (次状態, 発行エフェクト)` の状態遷移（ホバー・ピン留め・タブ選択・通知）
   - `PomodoroEngine`: `(タイマー状態, アクション/経過秒) -> (次状態, 完了イベント?)` の計算、`MM:SS` フォーマット、コンパクト表示・通知データ生成
   - `SystemMonitorEngine`: CPU ティック差分・メモリページ使用量・GPU 使用率・履歴バッファ・フォーマット・負荷レベル判定
 - **副作用・OS境界（App層／プロトコル背後へ隔離）**:
   - `ScreenDetector`: `NSScreen` からのディスプレイ情報取得
-  - `NotchPanel` / `NotchWindowController`: `NSPanel` の生成・レベル設定・表示切替・タブ別リサイズ
+  - `NotchPanel` / `NotchWindowController`: `NSPanel` の生成・レベル設定・表示切替・最大サイズ固定枠管理・余白クリック透過
   - `MouseTracker`: `NSEvent` グローバル／ローカルマウス監視
   - `PomodoroStore`: 1秒周期の `Task.sleep` によるタイマー駆動
   - `MacOSSystemMetricsProvider` / `SystemMonitorStore`: Mach / IOKit 読み取りと 1.5 秒周期サンプリング
