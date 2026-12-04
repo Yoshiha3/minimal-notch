@@ -19,7 +19,7 @@ for arg in "$@"; do
       ;;
     -h|--help)
       echo "Usage: $0 [--install]"
-      echo "  --install  ビルド後に ${INSTALL_PATH} へコピーする"
+      echo "  --install  ビルド後に起動中アプリを終了し、${INSTALL_PATH} へ上書き＆再起動する"
       exit 0
       ;;
     *)
@@ -82,8 +82,19 @@ codesign --force --deep --sign - "${APP_BUNDLE}"
 echo "Created: ${APP_BUNDLE}"
 
 if [[ "${INSTALL}" == "true" ]]; then
+  if pgrep -x "${EXECUTABLE_NAME}" >/dev/null 2>&1; then
+    echo "Stopping running ${APP_NAME}..."
+    pkill -x "${EXECUTABLE_NAME}" || true
+    for _ in $(seq 1 20); do
+      pgrep -x "${EXECUTABLE_NAME}" >/dev/null 2>&1 || break
+      sleep 0.1
+    done
+  fi
+
   echo "Installing to ${INSTALL_PATH}..."
   rm -rf "${INSTALL_PATH}"
   cp -R "${APP_BUNDLE}" "${INSTALL_PATH}"
-  echo "Installed: ${INSTALL_PATH}"
+  echo "Launching ${INSTALL_PATH}..."
+  open "${INSTALL_PATH}"
+  echo "Installed and launched: ${INSTALL_PATH}"
 fi
