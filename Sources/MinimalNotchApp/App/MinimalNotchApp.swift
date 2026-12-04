@@ -14,7 +14,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         NSApp.setActivationPolicy(.accessory)
 
-        let pomodoro = PomodoroWidget()
+        let pomodoro = PomodoroWidget(
+            config: PomodoroConfig.load(from: .standard),
+            onConfigChanged: { $0.save(to: .standard) }
+        )
         let systemMonitor = SystemMonitorWidget()
 
         let widgets: [any NotchWidget] = [

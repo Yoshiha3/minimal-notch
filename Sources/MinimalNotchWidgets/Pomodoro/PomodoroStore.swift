@@ -6,14 +6,20 @@ import Observation
 @Observable
 public final class PomodoroStore {
     public private(set) var state: PomodoroState
+    public var isEditing = false
     public var onCompactItemChanged: ((NotchCompactItem?) -> Void)?
     public var onNotification: ((NotchNotification) -> Void)?
+    public var onConfigChanged: ((PomodoroConfig) -> Void)?
 
     private var tickTask: Task<Void, Never>?
     private var lastCompactItem: NotchCompactItem?
 
-    public init(config: PomodoroConfig = .default) {
+    public init(
+        config: PomodoroConfig = .default,
+        onConfigChanged: ((PomodoroConfig) -> Void)? = nil
+    ) {
         self.state = PomodoroState(config: config)
+        self.onConfigChanged = onConfigChanged
     }
 
     public var compactItem: NotchCompactItem? {
@@ -25,9 +31,14 @@ public final class PomodoroStore {
     }
 
     public func send(_ action: PomodoroAction) {
+        let previousConfig = state.config
         let (nextState, event) = PomodoroEngine.reduce(state: state, action: action)
         state = nextState
         syncTimer()
+
+        if state.config != previousConfig {
+            onConfigChanged?(state.config)
+        }
 
         let currentCompact = PomodoroEngine.compactItem(for: state)
         if currentCompact != lastCompactItem {

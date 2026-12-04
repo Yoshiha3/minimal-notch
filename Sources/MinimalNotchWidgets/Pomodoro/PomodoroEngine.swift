@@ -34,20 +34,85 @@ public enum PomodoroRunState: Equatable, Sendable {
 }
 
 public struct PomodoroConfig: Equatable, Sendable {
+    public static let defaultFocusMinutes = 25
+    public static let defaultBreakMinutes = 5
+    public static let focusMinuteRange: ClosedRange<Int> = 5...90
+    public static let breakMinuteRange: ClosedRange<Int> = 1...30
+    public static let focusStepMinutes = 5
+    public static let breakStepMinutes = 1
+
+    private enum StorageKey {
+        static let focusMinutes = "pomodoro.focusDurationMinutes"
+        static let breakMinutes = "pomodoro.breakDurationMinutes"
+    }
+
     public let focusDuration: Int
     public let breakDuration: Int
 
     public static let `default` = PomodoroConfig()
 
-    public init(focusDuration: Int = 25 * 60, breakDuration: Int = 5 * 60) {
+    public init(
+        focusDuration: Int = defaultFocusMinutes * 60,
+        breakDuration: Int = defaultBreakMinutes * 60
+    ) {
         self.focusDuration = max(1, focusDuration)
         self.breakDuration = max(1, breakDuration)
+    }
+
+    public static func minuteRange(for phase: PomodoroPhase) -> ClosedRange<Int> {
+        switch phase {
+        case .focus: focusMinuteRange
+        case .breakTime: breakMinuteRange
+        }
+    }
+
+    public static func stepMinutes(for phase: PomodoroPhase) -> Int {
+        switch phase {
+        case .focus: focusStepMinutes
+        case .breakTime: breakStepMinutes
+        }
+    }
+
+    public static func validated(focusMinutes: Int?, breakMinutes: Int?) -> PomodoroConfig {
+        let validFocus = focusMinutes.flatMap { focusMinuteRange.contains($0) ? $0 : nil } ?? defaultFocusMinutes
+        let validBreak = breakMinutes.flatMap { breakMinuteRange.contains($0) ? $0 : nil } ?? defaultBreakMinutes
+        return PomodoroConfig(focusDuration: validFocus * 60, breakDuration: validBreak * 60)
+    }
+
+    public static func load(from defaults: UserDefaults = .standard) -> PomodoroConfig {
+        let focus = defaults.object(forKey: StorageKey.focusMinutes) as? Int
+        let breakTime = defaults.object(forKey: StorageKey.breakMinutes) as? Int
+        return validated(focusMinutes: focus, breakMinutes: breakTime)
+    }
+
+    public func save(to defaults: UserDefaults = .standard) {
+        defaults.set(durationMinutes(for: .focus), forKey: StorageKey.focusMinutes)
+        defaults.set(durationMinutes(for: .breakTime), forKey: StorageKey.breakMinutes)
     }
 
     public func duration(for phase: PomodoroPhase) -> Int {
         switch phase {
         case .focus: focusDuration
         case .breakTime: breakDuration
+        }
+    }
+
+    public func durationMinutes(for phase: PomodoroPhase) -> Int {
+        max(1, duration(for: phase) / 60)
+    }
+
+    public func canAdjust(phase: PomodoroPhase, deltaMinutes: Int) -> Bool {
+        adjusted(phase: phase, deltaMinutes: deltaMinutes) != self
+    }
+
+    public func adjusted(phase: PomodoroPhase, deltaMinutes: Int) -> PomodoroConfig {
+        let range = Self.minuteRange(for: phase)
+        let updatedMinutes = min(max(durationMinutes(for: phase) + deltaMinutes, range.lowerBound), range.upperBound)
+        switch phase {
+        case .focus:
+            return PomodoroConfig(focusDuration: updatedMinutes * 60, breakDuration: breakDuration)
+        case .breakTime:
+            return PomodoroConfig(focusDuration: focusDuration, breakDuration: updatedMinutes * 60)
         }
     }
 }
@@ -77,6 +142,7 @@ public enum PomodoroAction: Equatable, Sendable {
     case toggleStartPause
     case reset
     case switchPhase
+    case adjustDuration(phase: PomodoroPhase, deltaMinutes: Int)
     case tick(seconds: Int = 1)
 }
 
@@ -116,6 +182,14 @@ public enum PomodoroEngine {
             next.phase = nextPhase
             next.runState = .idle
             next.remainingSeconds = state.config.duration(for: nextPhase)
+            return (next, nil)
+
+        case .adjustDuration(let phase, let deltaMinutes):
+            let updatedConfig = state.config.adjusted(phase: phase, deltaMinutes: deltaMinutes)
+            next.config = updatedConfig
+            if state.runState == .idle, state.phase == phase {
+                next.remainingSeconds = updatedConfig.duration(for: phase)
+            }
             return (next, nil)
 
         case .tick(let seconds):
