@@ -52,16 +52,33 @@ struct NotchExpandedContainerView: View {
         viewModel.layout?.notchRect.width ?? 200
     }
 
+    private var collapsedWidth: CGFloat {
+        // 物理ノッチのベゼル内側に収まる幅から伸縮させる
+        max(0, notchWidth - 24)
+    }
+
     private var targetSize: CGSize {
+        guard let layout = viewModel.layout else {
+            return CGSize(width: collapsedWidth, height: 0)
+        }
+        switch viewModel.mode {
+        case .hidden, .compact:
+            return CGSize(width: collapsedWidth, height: 0)
+        case .notifying:
+            return layout.notificationRect.size
+        case .expanded:
+            return layout.expandedRect.size
+        }
+    }
+
+    private var contentSize: CGSize {
         guard let layout = viewModel.layout else {
             return CGSize(width: notchWidth, height: notchHeight)
         }
         switch viewModel.mode {
-        case .hidden, .compact:
-            return layout.notchRect.size
         case .notifying:
             return layout.notificationRect.size
-        case .expanded:
+        case .expanded, .hidden, .compact:
             return layout.expandedRect.size
         }
     }
@@ -99,36 +116,29 @@ struct NotchExpandedContainerView: View {
                 .frame(height: notchHeight)
 
                 Group {
-                    switch viewModel.mode {
-                    case .expanded:
+                    if case .notifying(let notification) = viewModel.mode {
+                        NotchNotificationBannerView(notification: notification)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
                         HStack(spacing: 12) {
                             ForEach(viewModel.widgets, id: \.id) { widget in
                                 widget.makeExpandedView()
                             }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
-
-                    case .notifying(let notification):
-                        NotchNotificationBannerView(notification: notification)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
-
-                    case .hidden, .compact:
-                        EmptyView()
                     }
                 }
             }
+            .frame(width: contentSize.width, height: contentSize.height, alignment: .top)
             .frame(width: targetSize.width, height: targetSize.height, alignment: .top)
             .background(Color.black)
-            .clipShape(NotchPanelShape(bottomCornerRadius: isVisible ? 20 : 8))
-            .opacity(isVisible ? 1 : 0)
+            .clipShape(NotchPanelShape(bottomCornerRadius: isVisible ? 20 : 10))
             .contextMenu {
                 Button("minimal-notch を終了", action: onQuit)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(.spring(response: 0.28, dampingFraction: 0.84), value: viewModel.mode)
+        .animation(.spring(response: 0.25, dampingFraction: 0.86), value: viewModel.mode)
     }
 }
 
