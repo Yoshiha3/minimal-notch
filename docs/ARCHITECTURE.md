@@ -86,6 +86,8 @@ minimal-notch/
 ├── docs/
 │   ├── SPEC.md
 │   └── ARCHITECTURE.md
+├── scripts/
+│   └── build-app.sh             # .app バンドル生成・アドホック署名・インストール
 ├── Sources/
 │   ├── MinimalNotchCore/
 │   │   ├── Geometry/
