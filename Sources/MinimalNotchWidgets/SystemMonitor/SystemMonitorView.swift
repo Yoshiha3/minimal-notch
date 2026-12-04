@@ -52,7 +52,7 @@ public struct SystemMonitorView: View {
 
     private var gpuSubtitle: String {
         if let bytes = store.snapshot.gpuInUseMemoryBytes {
-            return "使用 \(SystemMonitorEngine.formatMemory(bytes: bytes))"
+            return "VRAM \(SystemMonitorEngine.formatMemory(bytes: bytes))"
         }
         return store.snapshot.gpuUsage == nil ? "取得不可" : "稼働中"
     }
