@@ -15,9 +15,9 @@ MinimalNotchApp          (AppKitウィンドウ制御・マウス監視・画面
 
 | ターゲット | 依存先 | 責務 | テスト対象 |
 | --- | --- | --- | --- |
-| `MinimalNotchCore` | Foundation / CoreGraphics（AppKit・SwiftUI非依存） | ノッチ領域計算、開閉・通知状態マシン、コンパクト表示・通知・設定モデル | `MinimalNotchCoreTests`（主要対象） |
-| `MinimalNotchWidgets` | `MinimalNotchCore`, SwiftUI, Observation | `NotchWidget` プロトコル、各ウィジェットの純粋ロジックと SwiftUI View | `MinimalNotchWidgetsTests`（ロジック対象） |
-| `MinimalNotchApp` | `MinimalNotchCore`, `MinimalNotchWidgets`, AppKit, SwiftUI | アプリ起動、物理ノッチ画面検出、`NSPanel` 制御、マウス座標監視、効果音再生、ウィジェット登録 | 手動確認（薄いシェルに留める） |
+| `MinimalNotchCore` | Foundation / CoreGraphics（AppKit・SwiftUI非依存） | ノッチ領域計算（タブ別サイズ対応）、開閉・ピン留め・タブ選択状態マシン、データモデル | `MinimalNotchCoreTests`（主要対象） |
+| `MinimalNotchWidgets` | `MinimalNotchCore`, SwiftUI, Observation, Darwin / IOKit | `NotchWidget` プロトコル、各ウィジェットの純粋ロジック・OS 計測層・SwiftUI View | `MinimalNotchWidgetsTests`（ロジック対象） |
+| `MinimalNotchApp` | `MinimalNotchCore`, `MinimalNotchWidgets`, AppKit, SwiftUI | アプリ起動、物理ノッチ画面検出、`NSPanel` 制御、マウス座標監視、効果音再生、タブ・ウィジェット登録 | 手動確認（薄いシェルに留める） |
 
 ## 2. エントリーポイントからの呼び出しツリー
 
@@ -27,24 +27,27 @@ MinimalNotchApp          (AppKitウィンドウ制御・マウス監視・画面
 MinimalNotchEntry (@main)
  └─ AppDelegate.applicationDidFinishLaunching()
      ├─ NSApp.setActivationPolicy(.accessory)                  // Dock非表示で常駐
-     ├─ PomodoroWidget()                                       // 初期ウィジェット生成
+     ├─ PomodoroWidget() / SystemMonitorWidget()               // 各ウィジェット生成
+     ├─ [NotchTab] 定義（ポモドーロ / システム）               // タブ別の展開サイズ
      └─ NotchCoordinator.start()                               // 全体オーケストレーション
          ├─ bindWidgets()                                      // ウィジェットのコンパクト更新・通知を購読
          ├─ refreshScreenLayout()
-         │   ├─ ScreenDetector.detectNotchLayout()             // 物理ノッチ搭載画面を検出
-         │   │   └─ NotchGeometry.calculate(screen:config:)    // [Core純粋関数] ノッチ/右側/展開/通知矩形を算出
-         │   └─ NotchWindowController.updateLayout()           // 非アクティブNotchPanel配置（フルスクリーン対応）
-         │       ├─ expandedPanel (NotchExpandedContainerView) // 展開・通知用黒背景パネル + 終了メニュー
+         │   ├─ ScreenDetector.detectNotchLayout(expandedSize:)// 物理ノッチ搭載画面を検出
+         │   │   └─ NotchGeometry.calculate(screen:config:expandedSize:) // [Core純粋関数]
+         │   └─ NotchWindowController.updateLayout()           // 非アクティブNotchPanel配置（拡大即時・縮小遅延）
+         │       ├─ expandedPanel (NotchExpandedContainerView) // タブバー + ピン留め + 終了メニュー + ウィジェット
          │       └─ compactPanel (CompactRightStatusView)      // ノッチ右側・背景なしパネル
          ├─ observeScreenChanges()                             // ディスプレイ構成変更時にレイアウト再計算
          ├─ MouseTracker.start()                               // グローバル＋ローカルのマウス位置監視
          │   └─ handleMouseMoved(to:)
          │       ├─ NotchGeometry.hitTest(point:layout:mode:)  // [Core純粋関数] ホバー判定（最上端含む）
          │       └─ dispatch(.hoverChanged(_))
-         │           ├─ NotchStateMachine.reduce(state:event:) // [Core純粋関数] 4状態遷移とエフェクト発行
-         │           ├─ NotchWindowController.render(state:)   // 状態に応じてパネル表示・マウス透過を更新
-         │           └─ handleEffect(_:)                       // 効果音再生・通知自動クローズのスケジュール管理
-         │               └─ SystemSoundPlayer.playNotification()
+         ├─ onSelectTab -> dispatch(.selectTab(_))             // タブ切替 + レイアウト再計算
+         ├─ onTogglePin -> dispatch(.togglePin)                // ピン留め状態切替（ホバー離脱でも展開維持）
+         │   ├─ NotchStateMachine.reduce(state:event:)         // [Core純粋関数] 4状態・ピン留め・タブ状態遷移
+         │   ├─ NotchWindowController.render(state:)           // 状態に応じてパネル表示・マウス透過を更新
+         │   └─ handleEffect(_:)                               // 効果音再生・通知自動クローズのスケジュール管理
+         │       └─ SystemSoundPlayer.playNotification()
          └─ onQuit -> NSApp.terminate(nil)                     // 展開ノッチ内メニュー／右クリックから終了
 ```
 
@@ -61,19 +64,33 @@ PomodoroWidget (NotchWidget)
      └─ onCompactItemChanged / onNotification -> NotchCoordinator
 ```
 
+### システムモニタウィジェット内部の処理ツリー
+
+```text
+SystemMonitorWidget (NotchWidget)
+ ├─ SystemMonitorView (SwiftUI)                                // CPU・メモリ・GPU の3カード＋スパークライン表示
+ └─ SystemMonitorStore (@Observable / 1.5秒周期サンプリング)
+     ├─ sampleOnce()
+     │   ├─ SystemMetricsProviding (MacOSSystemMetricsProvider)// [OS境界] Mach (CPU/Memory) + IOKit (GPU) 読み取り
+     │   └─ SystemMonitorEngine                                // [純粋関数] 差分計算・フォーマット・履歴・負荷判定
+     └─ snapshot / cpuHistory / memoryHistory / gpuHistory
+```
+
 ## 3. 純粋ロジックと副作用の境界
 
 テスト容易性を高めるため、以下のように責務を明確に分ける。
 
 - **純粋関数・値型（ユニットテスト必須）**:
-  - `NotchGeometry`: 画面フレーム・`safeAreaInsets`・左右補助領域から物理ノッチ矩形、右側コンパクト領域、展開・通知パネル矩形、ヒット判定を計算
-  - `NotchStateMachine`: `(現在状態, イベント) -> (次状態, 発行エフェクト)` の状態遷移
+  - `NotchGeometry`: 画面フレーム・`safeAreaInsets`・左右補助領域・タブ別展開サイズから物理ノッチ矩形、右側コンパクト領域、展開・通知パネル矩形、ヒット判定を計算
+  - `NotchStateMachine`: `(現在状態, イベント) -> (次状態, 発行エフェクト)` の状態遷移（ホバー・ピン留め・タブ選択・通知）
   - `PomodoroEngine`: `(タイマー状態, アクション/経過秒) -> (次状態, 完了イベント?)` の計算、`MM:SS` フォーマット、コンパクト表示・通知データ生成
+  - `SystemMonitorEngine`: CPU ティック差分・メモリページ使用量・GPU 使用率・履歴バッファ・フォーマット・負荷レベル判定
 - **副作用・OS境界（App層／プロトコル背後へ隔離）**:
   - `ScreenDetector`: `NSScreen` からのディスプレイ情報取得
-  - `NotchPanel` / `NotchWindowController`: `NSPanel` の生成・レベル設定・表示切替
+  - `NotchPanel` / `NotchWindowController`: `NSPanel` の生成・レベル設定・表示切替・タブ別リサイズ
   - `MouseTracker`: `NSEvent` グローバル／ローカルマウス監視
   - `PomodoroStore`: 1秒周期の `Task.sleep` によるタイマー駆動
+  - `MacOSSystemMetricsProvider` / `SystemMonitorStore`: Mach / IOKit 読み取りと 1.5 秒周期サンプリング
   - `SystemSoundPlayer`: `NSSound` による効果音再生
 
 ## 4. ディレクトリ構成
@@ -98,11 +115,17 @@ minimal-notch/
 │   │       └── NotchStateMachine.swift
 │   ├── MinimalNotchWidgets/
 │   │   ├── NotchWidget.swift
-│   │   └── Pomodoro/
-│   │       ├── PomodoroEngine.swift
-│   │       ├── PomodoroStore.swift
-│   │       ├── PomodoroView.swift
-│   │       └── PomodoroWidget.swift
+│   │   ├── Pomodoro/
+│   │   │   ├── PomodoroEngine.swift
+│   │   │   ├── PomodoroStore.swift
+│   │   │   ├── PomodoroView.swift
+│   │   │   └── PomodoroWidget.swift
+│   │   └── SystemMonitor/
+│   │       ├── SystemMetricsProvider.swift
+│   │       ├── SystemMonitorEngine.swift
+│   │       ├── SystemMonitorStore.swift
+│   │       ├── SystemMonitorView.swift
+│   │       └── SystemMonitorWidget.swift
 │   └── MinimalNotchApp/
 │       ├── App/
 │       │   ├── MinimalNotchApp.swift
@@ -120,13 +143,12 @@ minimal-notch/
     │   ├── NotchGeometryTests.swift
     │   └── NotchStateMachineTests.swift
     └── MinimalNotchWidgetsTests/
-        └── PomodoroEngineTests.swift
+        ├── PomodoroEngineTests.swift
+        └── SystemMonitorEngineTests.swift
 ```
 
-## 5. 将来のタブ拡張ポイント
+## 5. マルチタブ構成と拡張ポイント
 
-将来「タブごとに複数ウィジェットを配置する」機能を追加する際は、以下の最小変更で拡張できるよう設計する。
-
-- `MinimalNotchCore` に `NotchTab`（`id`, `title`, `widgetIDs`）と選択中タブ状態を追加。
-- `MinimalNotchApp` の `NotchExpandedContainerView` に、タブが 2 つ以上ある時だけ表示されるタブバー層を挟む。
-- 各ウィジェット（`MinimalNotchWidgets`）はタブの存在を知らず、単体ウィジェットのまま変更不要で動作する。
+- `MinimalNotchCore` の `NotchTab`（`id`, `title`, `iconName`, `widgetIDs`, `expandedSize`）でタブと表示サイズを定義する。
+- `MinimalNotchApp` の `AppDelegate` でウィジェットと `NotchTab` を組み立てて `NotchCoordinator` に渡すだけで、新しいタブの追加や 1 タブ内への複数ウィジェット配置が行える。
+- 各ウィジェット（`MinimalNotchWidgets`）はタブの存在を知らず、単体ウィジェットのまま再利用できる。
