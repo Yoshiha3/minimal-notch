@@ -10,15 +10,21 @@ public enum NotchMode: Equatable, Sendable {
 public struct NotchState: Equatable, Sendable {
     public var mode: NotchMode
     public var isHovering: Bool
+    public var isPinned: Bool
+    public var selectedTabID: String?
     public var compactItems: [NotchCompactItem]
 
     public init(
         mode: NotchMode = .hidden,
         isHovering: Bool = false,
+        isPinned: Bool = false,
+        selectedTabID: String? = nil,
         compactItems: [NotchCompactItem] = []
     ) {
         self.mode = mode
         self.isHovering = isHovering
+        self.isPinned = isPinned
+        self.selectedTabID = selectedTabID
         self.compactItems = compactItems
     }
 }
@@ -28,6 +34,9 @@ public enum NotchEvent: Equatable, Sendable {
     case compactItemsChanged([NotchCompactItem])
     case notificationReceived(NotchNotification)
     case notificationExpired(UUID)
+    case togglePin
+    case setPinned(Bool)
+    case selectTab(String)
 }
 
 public enum NotchEffect: Equatable, Sendable {
@@ -53,10 +62,19 @@ public enum NotchStateMachine {
                 }
                 next.mode = .expanded
             } else {
-                if case .expanded = state.mode {
+                if case .expanded = state.mode, !next.isPinned {
                     next.mode = restingMode(compactItems: next.compactItems)
                 }
             }
+
+        case .togglePin:
+            applyPinned(!state.isPinned, from: state, next: &next, effects: &effects)
+
+        case .setPinned(let pinned):
+            applyPinned(pinned, from: state, next: &next, effects: &effects)
+
+        case .selectTab(let tabID):
+            next.selectedTabID = tabID
 
         case .compactItemsChanged(let items):
             next.compactItems = items
@@ -85,6 +103,23 @@ public enum NotchStateMachine {
         }
 
         return (next, effects)
+    }
+
+    private static func applyPinned(
+        _ pinned: Bool,
+        from state: NotchState,
+        next: inout NotchState,
+        effects: inout [NotchEffect]
+    ) {
+        next.isPinned = pinned
+        if pinned {
+            if case .notifying = state.mode {
+                effects.append(.cancelNotificationDismiss)
+            }
+            next.mode = .expanded
+        } else if case .expanded = state.mode, !next.isHovering {
+            next.mode = restingMode(compactItems: next.compactItems)
+        }
     }
 
     private static func restingMode(compactItems: [NotchCompactItem]) -> NotchMode {

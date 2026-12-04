@@ -42,7 +42,8 @@ public struct NotchLayout: Equatable, Sendable {
 public enum NotchGeometry {
     public static func calculate(
         screen: ScreenMetrics,
-        config: NotchConfig = .default
+        config: NotchConfig = .default,
+        expandedSize: CGSize? = nil
     ) -> NotchLayout? {
         guard screen.topSafeAreaInset > 0,
               let leftArea = screen.auxiliaryTopLeftArea,
@@ -73,8 +74,9 @@ public enum NotchGeometry {
             height: notchHeight
         )
 
-        let expandedWidth = max(config.expandedSize.width, notchWidth)
-        let expandedHeight = max(config.expandedSize.height, notchHeight)
+        let targetExpandedSize = expandedSize ?? config.expandedSize
+        let expandedWidth = max(targetExpandedSize.width, notchWidth)
+        let expandedHeight = max(targetExpandedSize.height, notchHeight)
         let expandedRect = CGRect(
             x: notchRect.midX - expandedWidth / 2,
             y: topY - expandedHeight,

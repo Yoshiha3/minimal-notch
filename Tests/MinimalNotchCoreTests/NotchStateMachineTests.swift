@@ -108,4 +108,57 @@ struct NotchStateMachineTests {
         #expect(next.mode == .expanded)
         #expect(effects == [.playNotificationSound])
     }
+
+    @Test("ピン留め中はホバーが外れてもexpandedを維持し、ピン解除後に閉じる")
+    func pinnedKeepsExpandedUntilUnpinned() {
+        let expanded = NotchState(mode: .expanded, isHovering: true, compactItems: [sampleItem])
+
+        let (pinned, _) = NotchStateMachine.reduce(state: expanded, event: .togglePin)
+        #expect(pinned.isPinned == true)
+        #expect(pinned.mode == .expanded)
+
+        // カーソルが外れても閉じない
+        let (leftWhilePinned, _) = NotchStateMachine.reduce(state: pinned, event: .hoverChanged(false))
+        #expect(leftWhilePinned.isHovering == false)
+        #expect(leftWhilePinned.isPinned == true)
+        #expect(leftWhilePinned.mode == .expanded)
+
+        // カーソル外でピン解除するとcompactに戻る
+        let (unpinnedOutside, _) = NotchStateMachine.reduce(state: leftWhilePinned, event: .togglePin)
+        #expect(unpinnedOutside.isPinned == false)
+        #expect(unpinnedOutside.mode == .compact)
+    }
+
+    @Test("ホバー中にピン解除してもカーソルが中にある間はexpandedを維持する")
+    func unpinWhileHoveringStaysExpandedUntilLeave() {
+        let pinned = NotchState(mode: .expanded, isHovering: true, isPinned: true)
+
+        let (unpinned, _) = NotchStateMachine.reduce(state: pinned, event: .setPinned(false))
+        #expect(unpinned.isPinned == false)
+        #expect(unpinned.mode == .expanded)
+
+        let (closed, _) = NotchStateMachine.reduce(state: unpinned, event: .hoverChanged(false))
+        #expect(closed.mode == .hidden)
+    }
+
+    @Test("通知表示中にピン留めすると通知自動クローズをキャンセルしてexpandedへ遷移する")
+    func pinDuringNotificationExpandsAndCancelsDismiss() {
+        let notification = NotchNotification(iconName: "timer", title: "完了")
+        let notifying = NotchState(mode: .notifying(notification), isHovering: false)
+
+        let (pinned, effects) = NotchStateMachine.reduce(state: notifying, event: .setPinned(true))
+        #expect(pinned.isPinned == true)
+        #expect(pinned.mode == .expanded)
+        #expect(effects == [.cancelNotificationDismiss])
+    }
+
+    @Test("タブ選択イベントでselectedTabIDが更新される")
+    func selectTabUpdatesSelectedTabID() {
+        let initial = NotchState(mode: .expanded, isHovering: true, selectedTabID: "pomodoro")
+        let (next, effects) = NotchStateMachine.reduce(state: initial, event: .selectTab("system-monitor"))
+
+        #expect(next.selectedTabID == "system-monitor")
+        #expect(next.mode == .expanded)
+        #expect(effects.isEmpty)
+    }
 }

@@ -40,6 +40,28 @@ public struct NotchNotification: Identifiable, Equatable, Sendable {
     }
 }
 
+public struct NotchTab: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let title: String
+    public let iconName: String
+    public let widgetIDs: [String]
+    public let expandedSize: CGSize
+
+    public init(
+        id: String,
+        title: String,
+        iconName: String,
+        widgetIDs: [String],
+        expandedSize: CGSize
+    ) {
+        self.id = id
+        self.title = title
+        self.iconName = iconName
+        self.widgetIDs = widgetIDs
+        self.expandedSize = expandedSize
+    }
+}
+
 public struct NotchConfig: Equatable, Sendable {
     public let expandedSize: CGSize
     public let notificationSize: CGSize
