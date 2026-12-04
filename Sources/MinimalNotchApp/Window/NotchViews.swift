@@ -21,9 +21,15 @@ final class NotchViewModel {
         return tabs.first
     }
 
-    var activeWidgets: [any NotchWidget] {
-        guard let activeTab else { return [] }
-        return activeTab.widgetIDs.compactMap { widgetsByID[$0] }
+    var activeTabIndex: Int {
+        if let selectedTabID, let index = tabs.firstIndex(where: { $0.id == selectedTabID }) {
+            return index
+        }
+        return 0
+    }
+
+    func widgets(for tab: NotchTab) -> [any NotchWidget] {
+        tab.widgetIDs.compactMap { widgetsByID[$0] }
     }
 }
 
@@ -140,6 +146,25 @@ struct NotchExpandedContainerView: View {
         }
     }
 
+    private var activeInnerWidth: CGFloat {
+        innerWidth(for: contentSize.width)
+    }
+
+    private func innerWidth(for expandedWidth: CGFloat) -> CGFloat {
+        max(0, max(expandedWidth, notchWidth) - Self.expandedTopCornerRadius * 2)
+    }
+
+    private func tabSlideOffset(
+        tabIndex: Int,
+        activeIndex: Int,
+        tabInnerWidth: CGFloat,
+        activeInnerWidth: CGFloat
+    ) -> CGFloat {
+        guard tabIndex != activeIndex else { return 0 }
+        let distance = (activeInnerWidth + tabInnerWidth) / 2
+        return tabIndex < activeIndex ? -distance : distance
+    }
+
     var body: some View {
         ZStack(alignment: .top) {
             Color.clear
@@ -201,12 +226,38 @@ struct NotchExpandedContainerView: View {
                                 )
                             }
 
-                            HStack(spacing: 12) {
-                                ForEach(viewModel.activeWidgets, id: \.id) { widget in
-                                    widget.makeExpandedView()
+                            let activeTabIndex = viewModel.activeTabIndex
+                            // 非選択タブの固有幅が親VStackを押し広げないよう、overlay内に配置してクリップする
+                            Color.clear
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .overlay {
+                                    ZStack {
+                                        ForEach(Array(viewModel.tabs.enumerated()), id: \.element.id) { index, tab in
+                                            let isSelected = index == activeTabIndex
+                                            let tabWidth = innerWidth(for: tab.expandedSize.width)
+
+                                            HStack(spacing: 12) {
+                                                ForEach(viewModel.widgets(for: tab), id: \.id) { widget in
+                                                    widget.makeExpandedView()
+                                                }
+                                            }
+                                            .frame(width: tabWidth)
+                                            .frame(maxHeight: .infinity)
+                                            .offset(
+                                                x: tabSlideOffset(
+                                                    tabIndex: index,
+                                                    activeIndex: activeTabIndex,
+                                                    tabInnerWidth: tabWidth,
+                                                    activeInnerWidth: activeInnerWidth
+                                                )
+                                            )
+                                            .opacity(isSelected ? 1 : 0)
+                                            .allowsHitTesting(isSelected)
+                                            .accessibilityHidden(!isSelected)
+                                        }
+                                    }
                                 }
-                            }
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .clipped()
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
