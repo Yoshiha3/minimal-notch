@@ -25,9 +25,17 @@ swift build
 # ユニットテスト実行
 swift test
 
-# アプリ起動
+# アプリ起動（開発用）
 swift run
+
+# .app バンドルを生成（dist/MinimalNotch.app）
+./scripts/build-app.sh
+
+# .app バンドルを生成して /Applications/MinimalNotch.app へインストール
+./scripts/build-app.sh --install
 ```
+
+インストール後は Spotlight や `/Applications/MinimalNotch.app` から直接起動できます。ログイン時に自動起動したい場合は、macOS の「システム設定 → 一般 → ログイン項目」へ追加してください。
 
 ## ドキュメント
 
