@@ -27,7 +27,8 @@ MinimalNotchApp          (AppKitウィンドウ制御・マウス監視・画面
 MinimalNotchEntry (@main)
  └─ AppDelegate.applicationDidFinishLaunching()
      ├─ NSApp.setActivationPolicy(.accessory)                  // Dock非表示で常駐
-     ├─ PomodoroWidget() / SystemMonitorWidget()               // 各ウィジェット生成
+     ├─ PomodoroWidget(config:onConfigChanged:)                // UserDefaults連携で設定復元・保存
+     ├─ SystemMonitorWidget()                                  // システムモニタウィジェット生成
      ├─ [NotchTab] 定義（ポモドーロ / システム）               // タブ別の展開サイズ
      └─ NotchCoordinator.start()                               // 全体オーケストレーション
          ├─ bindWidgets()                                      // ウィジェットのコンパクト更新・通知を購読
@@ -55,12 +56,13 @@ MinimalNotchEntry (@main)
 
 ```text
 PomodoroWidget (NotchWidget)
- ├─ PomodoroView (SwiftUI)                                     // 展開時のタイマー表示・操作ボタン
+ ├─ PomodoroView (SwiftUI)                                     // 展開時のタイマー表示・操作ボタン・時間編集モード
  └─ PomodoroStore (@Observable / 薄い状態保持＋1秒Tick駆動)
-     ├─ send(action)                                           // start / pause / toggleStartPause / reset / switchPhase / tick
-     │   ├─ PomodoroEngine.reduce(state:action:)               // [純粋関数] 残時間計算・00:00での自動フェーズ移行
+     ├─ send(action)                                           // start / pause / toggleStartPause / reset / switchPhase / adjustDuration / tick
+     │   ├─ PomodoroEngine.reduce(state:action:)               // [純粋関数] 残時間計算・時間調整・00:00での自動フェーズ移行
      │   ├─ PomodoroEngine.compactItem(for:)                   // [純粋関数] running/paused時のみ右側コンパクトデータ生成
      │   └─ PomodoroEngine.notification(for:config:)           // [純粋関数] 00:00到達時の通知モデル生成
+     ├─ onConfigChanged -> PomodoroConfig.save(to: .standard)  // UserDefaultsへ設定保存
      └─ onCompactItemChanged / onNotification -> NotchCoordinator
 ```
 
@@ -83,13 +85,13 @@ SystemMonitorWidget (NotchWidget)
 - **純粋関数・値型（ユニットテスト必須）**:
   - `NotchGeometry`: 画面フレーム・`safeAreaInsets`・左右補助領域・タブ別展開サイズから物理ノッチ矩形、右側コンパクト領域、展開・通知パネル矩形、固定ウィンドウ矩形、ヒット判定を計算
   - `NotchStateMachine`: `(現在状態, イベント) -> (次状態, 発行エフェクト)` の状態遷移（ホバー・ピン留め・タブ選択・通知）
-  - `PomodoroEngine`: `(タイマー状態, アクション/経過秒) -> (次状態, 完了イベント?)` の計算、`MM:SS` フォーマット、コンパクト表示・通知データ生成
+  - `PomodoroEngine` / `PomodoroConfig`: `(タイマー状態, アクション/経過秒) -> (次状態, 完了イベント?)` の計算、時間調整・範囲クランプ・バリデーション、`MM:SS` フォーマット、コンパクト表示・通知データ生成
   - `SystemMonitorEngine`: CPU ティック差分・メモリページ使用量・GPU 使用率・履歴バッファ・フォーマット・負荷レベル判定
 - **副作用・OS境界（App層／プロトコル背後へ隔離）**:
   - `ScreenDetector`: `NSScreen` からのディスプレイ情報取得
   - `NotchPanel` / `NotchWindowController`: `NSPanel` の生成・レベル設定・表示切替・最大サイズ固定枠管理・余白クリック透過
   - `MouseTracker`: `NSEvent` グローバル／ローカルマウス監視
-  - `PomodoroStore`: 1秒周期の `Task.sleep` によるタイマー駆動
+  - `PomodoroStore` / `PomodoroConfig.load/save`: 1秒周期の `Task.sleep` によるタイマー駆動、`UserDefaults` への設定永続化
   - `MacOSSystemMetricsProvider` / `SystemMonitorStore`: Mach / IOKit 読み取りと 1.5 秒周期サンプリング
   - `SystemSoundPlayer`: `NSSound` による効果音再生
 

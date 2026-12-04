@@ -22,8 +22,11 @@ public final class PomodoroWidget: NotchWidget {
         set { store.onNotification = newValue }
     }
 
-    public init(config: PomodoroConfig = .default) {
-        self.store = PomodoroStore(config: config)
+    public init(
+        config: PomodoroConfig = .default,
+        onConfigChanged: ((PomodoroConfig) -> Void)? = nil
+    ) {
+        self.store = PomodoroStore(config: config, onConfigChanged: onConfigChanged)
     }
 
     public func makeExpandedView() -> AnyView {

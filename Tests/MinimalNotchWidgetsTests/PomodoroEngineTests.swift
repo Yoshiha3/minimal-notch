@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import MinimalNotchCore
 @testable import MinimalNotchWidgets
@@ -106,5 +107,105 @@ struct PomodoroEngineTests {
         #expect(notification.subtitle == "5分の休憩を開始します")
         #expect(notification.iconName == "cup.and.saucer.fill")
         #expect(notification.playsSound == true)
+    }
+
+    @Test("待機中の時間変更は現在フェーズの残り時間に即時反映される")
+    func adjustDurationInIdleState() {
+        let initial = PomodoroState()
+
+        let (focusUpdated, _) = PomodoroEngine.reduce(
+            state: initial,
+            action: .adjustDuration(phase: .focus, deltaMinutes: 5)
+        )
+        #expect(focusUpdated.config.focusDuration == 30 * 60)
+        #expect(focusUpdated.remainingSeconds == 30 * 60)
+
+        // 別フェーズの変更は現在の残り時間を変えず、切替時に反映される
+        let (breakUpdated, _) = PomodoroEngine.reduce(
+            state: focusUpdated,
+            action: .adjustDuration(phase: .breakTime, deltaMinutes: 1)
+        )
+        #expect(breakUpdated.config.breakDuration == 6 * 60)
+        #expect(breakUpdated.remainingSeconds == 30 * 60)
+
+        let (switched, _) = PomodoroEngine.reduce(state: breakUpdated, action: .switchPhase)
+        #expect(switched.phase == .breakTime)
+        #expect(switched.remainingSeconds == 6 * 60)
+    }
+
+    @Test("時間調整は集中5〜90分・休憩1〜30分の範囲にクランプされる")
+    func adjustDurationClampsWithinAllowedRange() {
+        let minConfig = PomodoroConfig(focusDuration: 5 * 60, breakDuration: 1 * 60)
+        #expect(minConfig.canAdjust(phase: .focus, deltaMinutes: -5) == false)
+        #expect(minConfig.adjusted(phase: .focus, deltaMinutes: -5).focusDuration == 5 * 60)
+        #expect(minConfig.canAdjust(phase: .breakTime, deltaMinutes: -1) == false)
+        #expect(minConfig.adjusted(phase: .breakTime, deltaMinutes: -1).breakDuration == 1 * 60)
+
+        let maxConfig = PomodoroConfig(focusDuration: 90 * 60, breakDuration: 30 * 60)
+        #expect(maxConfig.canAdjust(phase: .focus, deltaMinutes: 5) == false)
+        #expect(maxConfig.adjusted(phase: .focus, deltaMinutes: 5).focusDuration == 90 * 60)
+        #expect(maxConfig.canAdjust(phase: .breakTime, deltaMinutes: 1) == false)
+        #expect(maxConfig.adjusted(phase: .breakTime, deltaMinutes: 1).breakDuration == 30 * 60)
+    }
+
+    @Test("稼働中・一時停止中の時間変更は進行中の残り時間を維持し次回から反映される")
+    func adjustDurationWhileRunningOrPausedPreservesRemainingSeconds() {
+        let running = PomodoroState(phase: .focus, runState: .running, remainingSeconds: 120)
+        let (adjustedRunning, _) = PomodoroEngine.reduce(
+            state: running,
+            action: .adjustDuration(phase: .focus, deltaMinutes: 5)
+        )
+        #expect(adjustedRunning.config.focusDuration == 30 * 60)
+        #expect(adjustedRunning.remainingSeconds == 120)
+
+        let (reset, _) = PomodoroEngine.reduce(state: adjustedRunning, action: .reset)
+        #expect(reset.remainingSeconds == 30 * 60)
+
+        let paused = PomodoroState(phase: .focus, runState: .paused, remainingSeconds: 1)
+        let (adjustedPaused, _) = PomodoroEngine.reduce(
+            state: paused,
+            action: .adjustDuration(phase: .breakTime, deltaMinutes: 3)
+        )
+        #expect(adjustedPaused.config.breakDuration == 8 * 60)
+        #expect(adjustedPaused.remainingSeconds == 1)
+
+        let (resumed, _) = PomodoroEngine.reduce(state: adjustedPaused, action: .start)
+        let (completed, event) = PomodoroEngine.reduce(state: resumed, action: .tick(seconds: 1))
+        #expect(completed.phase == .breakTime)
+        #expect(completed.remainingSeconds == 8 * 60)
+        #expect(event == .phaseCompleted(completed: .focus, next: .breakTime))
+    }
+
+    @Test("設定のバリデーションとUserDefaultsへの保存・復元が正しく動作する")
+    func configValidationAndPersistence() {
+        #expect(PomodoroConfig.validated(focusMinutes: nil, breakMinutes: nil) == .default)
+        #expect(PomodoroConfig.validated(focusMinutes: 0, breakMinutes: 99) == .default)
+        #expect(PomodoroConfig.validated(focusMinutes: 50, breakMinutes: 10) == PomodoroConfig(focusDuration: 50 * 60, breakDuration: 10 * 60))
+
+        let suiteName = "PomodoroConfigTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        #expect(PomodoroConfig.load(from: defaults) == .default)
+
+        let custom = PomodoroConfig(focusDuration: 45 * 60, breakDuration: 10 * 60)
+        custom.save(to: defaults)
+        #expect(PomodoroConfig.load(from: defaults) == custom)
+    }
+
+    @Test("PomodoroStoreは設定が変化したときのみonConfigChangedを呼ぶ")
+    @MainActor
+    func storeNotifiesOnlyWhenConfigChanges() {
+        var savedConfigs: [PomodoroConfig] = []
+        let store = PomodoroStore(
+            config: PomodoroConfig(focusDuration: 5 * 60, breakDuration: 5 * 60),
+            onConfigChanged: { savedConfigs.append($0) }
+        )
+
+        store.send(.adjustDuration(phase: .focus, deltaMinutes: -5))
+        #expect(savedConfigs.isEmpty)
+
+        store.send(.adjustDuration(phase: .focus, deltaMinutes: 5))
+        #expect(savedConfigs == [PomodoroConfig(focusDuration: 10 * 60, breakDuration: 5 * 60)])
     }
 }
