@@ -62,6 +62,36 @@ public struct GPUSample: Equatable, Sendable {
     }
 }
 
+public enum BatteryPowerState: Equatable, Sendable {
+    case discharging
+    case charging
+    case charged
+    case acAttached
+}
+
+public struct BatterySample: Equatable, Sendable {
+    public let levelPercent: Int
+    public let state: BatteryPowerState
+    public let timeToEmptyMinutes: Int?
+    public let timeToFullMinutes: Int?
+
+    public init(
+        levelPercent: Int,
+        state: BatteryPowerState,
+        timeToEmptyMinutes: Int? = nil,
+        timeToFullMinutes: Int? = nil
+    ) {
+        self.levelPercent = min(100, max(0, levelPercent))
+        self.state = state
+        self.timeToEmptyMinutes = timeToEmptyMinutes
+        self.timeToFullMinutes = timeToFullMinutes
+    }
+
+    public var levelRatio: Double {
+        Double(levelPercent) / 100.0
+    }
+}
+
 public enum MetricSeverity: Equatable, Sendable {
     case normal
     case elevated
@@ -73,24 +103,28 @@ public struct SystemMetricsSnapshot: Equatable, Sendable {
     public let memory: MemorySample
     public let gpuUsage: Double?
     public let gpuInUseMemoryBytes: UInt64?
+    public let battery: BatterySample?
 
     public static let empty = SystemMetricsSnapshot(
         cpu: .zero,
         memory: MemorySample(totalBytes: 0, usedBytes: 0),
         gpuUsage: nil,
-        gpuInUseMemoryBytes: nil
+        gpuInUseMemoryBytes: nil,
+        battery: nil
     )
 
     public init(
         cpu: CPUUsageBreakdown,
         memory: MemorySample,
         gpuUsage: Double?,
-        gpuInUseMemoryBytes: UInt64?
+        gpuInUseMemoryBytes: UInt64?,
+        battery: BatterySample? = nil
     ) {
         self.cpu = cpu
         self.memory = memory
         self.gpuUsage = gpuUsage
         self.gpuInUseMemoryBytes = gpuInUseMemoryBytes
+        self.battery = battery
     }
 }
 
@@ -157,6 +191,98 @@ public enum SystemMonitorEngine {
             return .elevated
         }
         return .normal
+    }
+
+    public static func batteryPercent(currentCapacity: Double, maxCapacity: Double) -> Int {
+        guard currentCapacity.isFinite, maxCapacity.isFinite, maxCapacity > 0 else {
+            return 0
+        }
+        let ratio = clampRatio(currentCapacity / maxCapacity)
+        return Int((ratio * 100.0).rounded())
+    }
+
+    public static func batteryPowerState(
+        isCharging: Bool,
+        isCharged: Bool,
+        isOnAC: Bool,
+        levelPercent: Int
+    ) -> BatteryPowerState {
+        if isCharging {
+            return .charging
+        }
+        if isCharged || (isOnAC && levelPercent >= 100) {
+            return .charged
+        }
+        if isOnAC {
+            return .acAttached
+        }
+        return .discharging
+    }
+
+    public static func batterySeverity(for sample: BatterySample) -> MetricSeverity {
+        guard sample.state == .discharging else {
+            return .normal
+        }
+        if sample.levelPercent <= 15 {
+            return .high
+        }
+        if sample.levelPercent <= 30 {
+            return .elevated
+        }
+        return .normal
+    }
+
+    public static func batteryIconName(for sample: BatterySample?) -> String {
+        guard let sample else { return "battery.0percent" }
+        switch sample.state {
+        case .charging:
+            return "bolt.fill"
+        case .charged:
+            return "battery.100percent"
+        case .acAttached:
+            return "powerplug.fill"
+        case .discharging:
+            switch sample.levelPercent {
+            case 88...: return "battery.100percent"
+            case 63..<88: return "battery.75percent"
+            case 38..<63: return "battery.50percent"
+            case 13..<38: return "battery.25percent"
+            default: return "battery.0percent"
+            }
+        }
+    }
+
+    public static func formatBatteryDuration(minutes: Int) -> String {
+        guard minutes > 0 else { return "1分未満" }
+        let hours = minutes / 60
+        let remainingMinutes = minutes % 60
+        if hours > 0 && remainingMinutes > 0 {
+            return "\(hours)時間\(remainingMinutes)分"
+        }
+        if hours > 0 {
+            return "\(hours)時間"
+        }
+        return "\(remainingMinutes)分"
+    }
+
+    public static func formatBatterySubtitle(for sample: BatterySample?) -> String {
+        guard let sample else { return "取得不可" }
+        switch sample.state {
+        case .discharging:
+            if let minutes = sample.timeToEmptyMinutes, minutes > 0 {
+                return "残り \(formatBatteryDuration(minutes: minutes))"
+            }
+            return "残り 計測中"
+        case .charging:
+            if let minutes = sample.timeToFullMinutes, minutes > 0 {
+                return "充電 あと\(formatBatteryDuration(minutes: minutes))"
+            }
+            return "充電中"
+        case .charged:
+            return "フル充電"
+        case .acAttached:
+            return "電源接続中"
+        }
     }
 
     public static func appendHistory(

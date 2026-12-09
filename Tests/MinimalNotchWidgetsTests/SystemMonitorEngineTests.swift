@@ -6,16 +6,19 @@ private final class MockMetricsProvider: SystemMetricsProviding, @unchecked Send
     var cpuSamples: [CPUTickSample]
     var memorySample: MemorySample?
     var gpuSample: GPUSample?
+    var batterySample: BatterySample?
     private var index = 0
 
     init(
         cpuSamples: [CPUTickSample],
         memorySample: MemorySample?,
-        gpuSample: GPUSample?
+        gpuSample: GPUSample?,
+        batterySample: BatterySample? = nil
     ) {
         self.cpuSamples = cpuSamples
         self.memorySample = memorySample
         self.gpuSample = gpuSample
+        self.batterySample = batterySample
     }
 
     func readCPUTicks() -> CPUTickSample? {
@@ -27,6 +30,7 @@ private final class MockMetricsProvider: SystemMetricsProviding, @unchecked Send
 
     func readMemory() -> MemorySample? { memorySample }
     func readGPU() -> GPUSample? { gpuSample }
+    func readBattery() -> BatterySample? { batterySample }
 }
 
 @Suite("SystemMonitorEngine")
@@ -132,17 +136,74 @@ struct SystemMonitorEngineTests {
         #expect(SystemMonitorEngine.severity(for: 0.90) == .high)
     }
 
-    @Test("SystemMonitorStoreはモックプロバイダから差分CPU・メモリ・GPUと履歴を更新する")
+    @Test("バッテリー残量・状態・重要度・残り時間フォーマットを正しく判定する")
+    func evaluatesBatteryMetricsAndFormatting() {
+        #expect(SystemMonitorEngine.batteryPercent(currentCapacity: 74, maxCapacity: 100) == 74)
+        #expect(SystemMonitorEngine.batteryPercent(currentCapacity: 120, maxCapacity: 100) == 100)
+        #expect(SystemMonitorEngine.batteryPercent(currentCapacity: 50, maxCapacity: 0) == 0)
+
+        #expect(
+            SystemMonitorEngine.batteryPowerState(isCharging: true, isCharged: false, isOnAC: true, levelPercent: 60)
+                == .charging
+        )
+        #expect(
+            SystemMonitorEngine.batteryPowerState(isCharging: false, isCharged: true, isOnAC: true, levelPercent: 100)
+                == .charged
+        )
+        #expect(
+            SystemMonitorEngine.batteryPowerState(isCharging: false, isCharged: false, isOnAC: true, levelPercent: 80)
+                == .acAttached
+        )
+        #expect(
+            SystemMonitorEngine.batteryPowerState(isCharging: false, isCharged: false, isOnAC: false, levelPercent: 50)
+                == .discharging
+        )
+
+        #expect(SystemMonitorEngine.formatBatteryDuration(minutes: 260) == "4時間20分")
+        #expect(SystemMonitorEngine.formatBatteryDuration(minutes: 180) == "3時間")
+        #expect(SystemMonitorEngine.formatBatteryDuration(minutes: 45) == "45分")
+        #expect(SystemMonitorEngine.formatBatteryDuration(minutes: 0) == "1分未満")
+
+        let dischargingKnown = BatterySample(levelPercent: 68, state: .discharging, timeToEmptyMinutes: 260)
+        #expect(SystemMonitorEngine.formatBatterySubtitle(for: dischargingKnown) == "残り 4時間20分")
+        #expect(SystemMonitorEngine.batterySeverity(for: dischargingKnown) == .normal)
+        #expect(SystemMonitorEngine.batteryIconName(for: dischargingKnown) == "battery.75percent")
+
+        let dischargingLow = BatterySample(levelPercent: 25, state: .discharging, timeToEmptyMinutes: nil)
+        #expect(SystemMonitorEngine.formatBatterySubtitle(for: dischargingLow) == "残り 計測中")
+        #expect(SystemMonitorEngine.batterySeverity(for: dischargingLow) == .elevated)
+
+        let dischargingCritical = BatterySample(levelPercent: 10, state: .discharging, timeToEmptyMinutes: 25)
+        #expect(SystemMonitorEngine.batterySeverity(for: dischargingCritical) == .high)
+
+        let chargingLow = BatterySample(levelPercent: 10, state: .charging, timeToFullMinutes: 95)
+        #expect(SystemMonitorEngine.batterySeverity(for: chargingLow) == .normal)
+        #expect(SystemMonitorEngine.formatBatterySubtitle(for: chargingLow) == "充電 あと1時間35分")
+        #expect(SystemMonitorEngine.batteryIconName(for: chargingLow) == "bolt.fill")
+
+        let charged = BatterySample(levelPercent: 100, state: .charged)
+        #expect(SystemMonitorEngine.formatBatterySubtitle(for: charged) == "フル充電")
+
+        let acAttached = BatterySample(levelPercent: 80, state: .acAttached)
+        #expect(SystemMonitorEngine.formatBatterySubtitle(for: acAttached) == "電源接続中")
+        #expect(SystemMonitorEngine.batteryIconName(for: acAttached) == "powerplug.fill")
+
+        #expect(SystemMonitorEngine.formatBatterySubtitle(for: nil) == "取得不可")
+    }
+
+    @Test("SystemMonitorStoreはモックプロバイダから差分CPU・メモリ・GPU・バッテリーと履歴を更新する")
     @MainActor
     func storeUpdatesMetricsAndHistory() {
         let total = 16 * SystemMonitorEngine.bytesPerGigabyte
+        let battery = BatterySample(levelPercent: 82, state: .discharging, timeToEmptyMinutes: 315)
         let provider = MockMetricsProvider(
             cpuSamples: [
                 CPUTickSample(user: 100, system: 50, idle: 850, nice: 0),
                 CPUTickSample(user: 140, system: 60, idle: 900, nice: 0),
             ],
             memorySample: MemorySample(totalBytes: total, usedBytes: total / 2),
-            gpuSample: GPUSample(utilizationPercent: 28, inUseMemoryBytes: 512 * SystemMonitorEngine.bytesPerMegabyte)
+            gpuSample: GPUSample(utilizationPercent: 28, inUseMemoryBytes: 512 * SystemMonitorEngine.bytesPerMegabyte),
+            batterySample: battery
         )
 
         let store = SystemMonitorStore(provider: provider, historyLimit: 10, autoStart: false)
@@ -151,6 +212,7 @@ struct SystemMonitorEngineTests {
         #expect(abs(store.snapshot.memory.usageRatio - 0.5) < 0.0001)
         #expect(store.snapshot.gpuUsage == 0.28)
         #expect(store.gpuHistory == [0.28])
+        #expect(store.snapshot.battery == battery)
 
         store.sampleOnce()
         #expect(abs(store.snapshot.cpu.total - 0.5) < 0.0001)
