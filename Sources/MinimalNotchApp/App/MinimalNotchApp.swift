@@ -38,7 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 title: "システム",
                 iconName: "gauge.with.dots.needle.33percent",
                 widgetIDs: [systemMonitor.id],
-                expandedSize: CGSize(width: 440, height: 188)
+                expandedSize: CGSize(width: 504, height: 198)
             ),
         ]
 
