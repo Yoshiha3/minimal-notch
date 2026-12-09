@@ -70,11 +70,11 @@ PomodoroWidget (NotchWidget)
 
 ```text
 SystemMonitorWidget (NotchWidget)
- ├─ SystemMonitorView (SwiftUI)                                // CPU・メモリ・GPU の3カード＋スパークライン表示
+ ├─ SystemMonitorView (SwiftUI)                                // CPU・メモリ・GPU・バッテリー の4オープンアークゲージ（Caelestia Shell風）
  └─ SystemMonitorStore (@Observable / 1.5秒周期サンプリング)
      ├─ sampleOnce()
-     │   ├─ SystemMetricsProviding (MacOSSystemMetricsProvider)// [OS境界] Mach (CPU/Memory) + IOKit (GPU) 読み取り
-     │   └─ SystemMonitorEngine                                // [純粋関数] 差分計算・フォーマット・履歴・負荷判定
+     │   ├─ SystemMetricsProviding (MacOSSystemMetricsProvider)// [OS境界] Mach (CPU/Memory) + IOKit (GPU) + IOKit.ps (Battery) 読み取り
+     │   └─ SystemMonitorEngine                                // [純粋関数] 差分計算・バッテリー状態/残時間フォーマット・履歴・負荷判定
      └─ snapshot / cpuHistory / memoryHistory / gpuHistory
 ```
 
@@ -86,13 +86,13 @@ SystemMonitorWidget (NotchWidget)
   - `NotchGeometry`: 画面フレーム・`safeAreaInsets`・左右補助領域・タブ別展開サイズから物理ノッチ矩形、右側コンパクト領域、展開・通知パネル矩形、固定ウィンドウ矩形、ヒット判定を計算
   - `NotchStateMachine`: `(現在状態, イベント) -> (次状態, 発行エフェクト)` の状態遷移（ホバー・ピン留め・タブ選択・通知）
   - `PomodoroEngine` / `PomodoroConfig`: `(タイマー状態, アクション/経過秒) -> (次状態, 完了イベント?)` の計算、時間調整・範囲クランプ・バリデーション、`MM:SS` フォーマット、コンパクト表示・通知データ生成
-  - `SystemMonitorEngine`: CPU ティック差分・メモリページ使用量・GPU 使用率・履歴バッファ・フォーマット・負荷レベル判定
+  - `SystemMonitorEngine`: CPU ティック差分・メモリページ使用量・GPU 使用率・バッテリー残量/状態/残時間フォーマット・履歴バッファ・負荷レベル判定
 - **副作用・OS境界（App層／プロトコル背後へ隔離）**:
   - `ScreenDetector`: `NSScreen` からのディスプレイ情報取得
   - `NotchPanel` / `NotchWindowController`: `NSPanel` の生成・レベル設定・表示切替・最大サイズ固定枠管理・余白クリック透過
   - `MouseTracker`: `NSEvent` グローバル／ローカルマウス監視
   - `PomodoroStore` / `PomodoroConfig.load/save`: 1秒周期の `Task.sleep` によるタイマー駆動、`UserDefaults` への設定永続化
-  - `MacOSSystemMetricsProvider` / `SystemMonitorStore`: Mach / IOKit 読み取りと 1.5 秒周期サンプリング
+  - `MacOSSystemMetricsProvider` / `SystemMonitorStore`: Mach / IOKit / IOKit.ps 読み取りと 1.5 秒周期サンプリング
   - `SystemSoundPlayer`: `NSSound` による効果音再生
 
 ## 4. ディレクトリ構成
