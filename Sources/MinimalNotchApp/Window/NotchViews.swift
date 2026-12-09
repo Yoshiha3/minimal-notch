@@ -227,37 +227,40 @@ struct NotchExpandedContainerView: View {
                             }
 
                             let activeTabIndex = viewModel.activeTabIndex
-                            // 非選択タブの固有幅が親VStackを押し広げないよう、overlay内に配置してクリップする
-                            Color.clear
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                .overlay {
-                                    ZStack {
-                                        ForEach(Array(viewModel.tabs.enumerated()), id: \.element.id) { index, tab in
-                                            let isSelected = index == activeTabIndex
-                                            let tabWidth = innerWidth(for: tab.expandedSize.width)
+                            // 非選択タブの固有サイズ（幅・高さ）が他タブへ漏れないようタブ固有サイズに固定し、
+                            // 外枠クリップ（NotchPanelShape）との二重マスクを避けるためタブ単位で compositingGroup にまとめる
+                            GeometryReader { contentProxy in
+                                ZStack(alignment: .top) {
+                                    ForEach(Array(viewModel.tabs.enumerated()), id: \.element.id) { index, tab in
+                                        let isSelected = index == activeTabIndex
+                                        let tabWidth = innerWidth(for: tab.expandedSize.width)
+                                        let tabHeight = max(
+                                            0,
+                                            contentProxy.size.height + (tab.expandedSize.height - contentSize.height)
+                                        )
 
-                                            HStack(spacing: 12) {
-                                                ForEach(viewModel.widgets(for: tab), id: \.id) { widget in
-                                                    widget.makeExpandedView()
-                                                }
+                                        HStack(spacing: 12) {
+                                            ForEach(viewModel.widgets(for: tab), id: \.id) { widget in
+                                                widget.makeExpandedView()
                                             }
-                                            .frame(width: tabWidth)
-                                            .frame(maxHeight: .infinity)
-                                            .offset(
-                                                x: tabSlideOffset(
-                                                    tabIndex: index,
-                                                    activeIndex: activeTabIndex,
-                                                    tabInnerWidth: tabWidth,
-                                                    activeInnerWidth: activeInnerWidth
-                                                )
-                                            )
-                                            .opacity(isSelected ? 1 : 0)
-                                            .allowsHitTesting(isSelected)
-                                            .accessibilityHidden(!isSelected)
                                         }
+                                        .frame(width: tabWidth, height: tabHeight, alignment: .top)
+                                        .compositingGroup()
+                                        .offset(
+                                            x: tabSlideOffset(
+                                                tabIndex: index,
+                                                activeIndex: activeTabIndex,
+                                                tabInnerWidth: tabWidth,
+                                                activeInnerWidth: activeInnerWidth
+                                            )
+                                        )
+                                        .opacity(isSelected ? 1 : 0)
+                                        .allowsHitTesting(isSelected)
+                                        .accessibilityHidden(!isSelected)
                                     }
                                 }
-                                .clipped()
+                                .frame(width: contentProxy.size.width, height: contentProxy.size.height, alignment: .top)
+                            }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
