@@ -41,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 title: "システム",
                 iconName: "gauge.with.dots.needle.33percent",
                 widgetIDs: [systemMonitor.id],
-                expandedSize: CGSize(width: 504, height: 198)
+                expandedSize: CGSize(width: 504, height: 214)
             ),
             NotchTab(
                 id: "antigravity-usage",
