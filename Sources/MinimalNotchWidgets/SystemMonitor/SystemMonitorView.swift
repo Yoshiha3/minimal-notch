@@ -62,7 +62,8 @@ public struct SystemMonitorView: View {
             )
         }
         .padding(.horizontal, 10)
-        .padding(.bottom, 10)
+        .padding(.top, 2)
+        .padding(.bottom, 14)
     }
 
     private var gpuSubtitle: String {
@@ -114,7 +115,11 @@ private struct CaelestiaGaugeCard: View {
                     valueText: valueText,
                     iconName: iconName,
                     ratio: ratio,
-                    accent: accent
+                    accent: accent,
+                    diameter: 56,
+                    lineWidth: 5.5,
+                    valueFontSize: 14,
+                    iconFontSize: 10.5
                 )
 
                 Text(subtitle)
