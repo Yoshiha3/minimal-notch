@@ -29,7 +29,8 @@ MinimalNotchEntry (@main)
      ├─ NSApp.setActivationPolicy(.accessory)                  // Dock非表示で常駐
      ├─ PomodoroWidget(config:onConfigChanged:)                // UserDefaults連携で設定復元・保存
      ├─ SystemMonitorWidget()                                  // システムモニタウィジェット生成
-     ├─ [NotchTab] 定義（ポモドーロ / システム）               // タブ別の展開サイズ
+     ├─ AntigravityUsageWidget()                               // Antigravityクォータウィジェット生成
+     ├─ [NotchTab] 定義（ポモドーロ / システム / Antigravity） // タブ別の展開サイズ
      └─ NotchCoordinator.start()                               // 全体オーケストレーション
          ├─ bindWidgets()                                      // ウィジェットのコンパクト更新・通知を購読
          ├─ refreshScreenLayout()
@@ -78,6 +79,18 @@ SystemMonitorWidget (NotchWidget)
      └─ snapshot / cpuHistory / memoryHistory / gpuHistory
 ```
 
+### Antigravity クォータウィジェット内部の処理ツリー
+
+```text
+AntigravityUsageWidget (NotchWidget)
+ ├─ AntigravityUsageView (SwiftUI)                             // Gemini・Claude/GPT の2グループ×2オープンアークゲージ＋更新ヘッダー
+ └─ AntigravityUsageStore (@Observable / 5分周期更新＋1分カウントダウン更新)
+     ├─ refreshNow()
+     │   ├─ AntigravityUsageProviding (CLIAGYUsageProvider)    // [OS境界] `agy usage --json` を非同期サブプロセス実行
+     │   └─ AntigravityUsageEngine                             // [純粋関数] JSON解析・パス解決・カウントダウン整形・残量重要度判定
+     └─ snapshot / isRefreshing / lastUpdatedAt / errorMessage / now
+```
+
 ## 3. 純粋ロジックと副作用の境界
 
 テスト容易性を高めるため、以下のように責務を明確に分ける。
@@ -87,12 +100,14 @@ SystemMonitorWidget (NotchWidget)
   - `NotchStateMachine`: `(現在状態, イベント) -> (次状態, 発行エフェクト)` の状態遷移（ホバー・ピン留め・タブ選択・通知）
   - `PomodoroEngine` / `PomodoroConfig`: `(タイマー状態, アクション/経過秒) -> (次状態, 完了イベント?)` の計算、時間調整・範囲クランプ・バリデーション、`MM:SS` フォーマット、コンパクト表示・通知データ生成
   - `SystemMonitorEngine`: CPU ティック差分・メモリページ使用量・GPU 使用率・バッテリー残量/状態/残時間フォーマット・履歴バッファ・負荷レベル判定
+  - `AntigravityUsageEngine`: `agy usage --json` の JSON 解析・バケット並び替え・CLI パス解決・リセットカウントダウン整形・残量重要度判定
 - **副作用・OS境界（App層／プロトコル背後へ隔離）**:
   - `ScreenDetector`: `NSScreen` からのディスプレイ情報取得
   - `NotchPanel` / `NotchWindowController`: `NSPanel` の生成・レベル設定・表示切替・最大サイズ固定枠管理・余白クリック透過
   - `MouseTracker`: `NSEvent` グローバル／ローカルマウス監視
   - `PomodoroStore` / `PomodoroConfig.load/save`: 1秒周期の `Task.sleep` によるタイマー駆動、`UserDefaults` への設定永続化
   - `MacOSSystemMetricsProvider` / `SystemMonitorStore`: Mach / IOKit / IOKit.ps 読み取りと 1.5 秒周期サンプリング
+  - `CLIAGYUsageProvider` / `AntigravityUsageStore`: `agy usage --json` 非同期実行（タイムアウト・キャンセル制御）と 5 分周期更新
   - `SystemSoundPlayer`: `NSSound` による効果音再生
 
 ## 4. ディレクトリ構成
@@ -117,6 +132,14 @@ minimal-notch/
 │   │       └── NotchStateMachine.swift
 │   ├── MinimalNotchWidgets/
 │   │   ├── NotchWidget.swift
+│   │   ├── Shared/
+│   │   │   └── CaelestiaComponents.swift
+│   │   ├── AntigravityUsage/
+│   │   │   ├── AntigravityUsageEngine.swift
+│   │   │   ├── AntigravityUsageProvider.swift
+│   │   │   ├── AntigravityUsageStore.swift
+│   │   │   ├── AntigravityUsageView.swift
+│   │   │   └── AntigravityUsageWidget.swift
 │   │   ├── Pomodoro/
 │   │   │   ├── PomodoroEngine.swift
 │   │   │   ├── PomodoroStore.swift
@@ -145,6 +168,7 @@ minimal-notch/
     │   ├── NotchGeometryTests.swift
     │   └── NotchStateMachineTests.swift
     └── MinimalNotchWidgetsTests/
+        ├── AntigravityUsageTests.swift
         ├── PomodoroEngineTests.swift
         └── SystemMonitorEngineTests.swift
 ```
