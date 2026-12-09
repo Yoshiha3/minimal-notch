@@ -67,12 +67,14 @@ public final class SystemMonitorStore {
         let gpuSample = provider.readGPU()
         let gpuUsage = gpuSample.flatMap { SystemMonitorEngine.gpuUsageRatio(from: $0) }
         let gpuInUseMemory = gpuSample?.inUseMemoryBytes
+        let batterySample = provider.readBattery()
 
         snapshot = SystemMetricsSnapshot(
             cpu: cpuBreakdown,
             memory: memorySample,
             gpuUsage: gpuUsage,
-            gpuInUseMemoryBytes: gpuInUseMemory
+            gpuInUseMemoryBytes: gpuInUseMemory,
+            battery: batterySample
         )
 
         cpuHistory = SystemMonitorEngine.appendHistory(

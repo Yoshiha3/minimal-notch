@@ -1,11 +1,13 @@
 import Darwin
 import Foundation
 import IOKit
+import IOKit.ps
 
 public protocol SystemMetricsProviding: Sendable {
     func readCPUTicks() -> CPUTickSample?
     func readMemory() -> MemorySample?
     func readGPU() -> GPUSample?
+    func readBattery() -> BatterySample?
 }
 
 public final class MacOSSystemMetricsProvider: SystemMetricsProviding {
@@ -110,5 +112,64 @@ public final class MacOSSystemMetricsProvider: SystemMetricsProviding {
         }
 
         return bestSample
+    }
+
+    public func readBattery() -> BatterySample? {
+        guard let blob = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+              let list = IOPSCopyPowerSourcesList(blob)?.takeRetainedValue() as? [CFTypeRef]
+        else {
+            return nil
+        }
+
+        for source in list {
+            guard let desc = IOPSGetPowerSourceDescription(blob, source)?.takeUnretainedValue() as? [String: Any] else {
+                continue
+            }
+            if let type = desc[kIOPSTypeKey] as? String, type != kIOPSInternalBatteryType {
+                continue
+            }
+            guard let currentCapacity = (desc[kIOPSCurrentCapacityKey] as? NSNumber)?.doubleValue,
+                  let maxCapacity = (desc[kIOPSMaxCapacityKey] as? NSNumber)?.doubleValue,
+                  maxCapacity > 0
+            else {
+                continue
+            }
+
+            let levelPercent = SystemMonitorEngine.batteryPercent(
+                currentCapacity: currentCapacity,
+                maxCapacity: maxCapacity
+            )
+            let isCharging = (desc[kIOPSIsChargingKey] as? Bool) ?? false
+            let isCharged = (desc[kIOPSIsChargedKey] as? Bool) ?? false
+            let isOnAC = (desc[kIOPSPowerSourceStateKey] as? String) == kIOPSACPowerValue
+
+            let state = SystemMonitorEngine.batteryPowerState(
+                isCharging: isCharging,
+                isCharged: isCharged,
+                isOnAC: isOnAC,
+                levelPercent: levelPercent
+            )
+
+            let rawTimeToEmpty = (desc[kIOPSTimeToEmptyKey] as? NSNumber)?.intValue
+            let rawTimeToFull = (desc[kIOPSTimeToFullChargeKey] as? NSNumber)?.intValue
+
+            var timeToEmptyMinutes = rawTimeToEmpty.flatMap { $0 > 0 ? $0 : nil }
+            if state == .discharging && timeToEmptyMinutes == nil {
+                let estimateSeconds = IOPSGetTimeRemainingEstimate()
+                if estimateSeconds > 0 && estimateSeconds.isFinite {
+                    timeToEmptyMinutes = max(1, Int((estimateSeconds / 60.0).rounded()))
+                }
+            }
+            let timeToFullMinutes = rawTimeToFull.flatMap { $0 > 0 ? $0 : nil }
+
+            return BatterySample(
+                levelPercent: levelPercent,
+                state: state,
+                timeToEmptyMinutes: timeToEmptyMinutes,
+                timeToFullMinutes: timeToFullMinutes
+            )
+        }
+
+        return nil
     }
 }
