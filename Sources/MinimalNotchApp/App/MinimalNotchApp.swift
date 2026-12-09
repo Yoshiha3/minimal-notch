@@ -5,6 +5,7 @@ import MinimalNotchWidgets
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var coordinator: NotchCoordinator?
+    private var antigravityUsage: AntigravityUsageWidget?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if isAnotherInstanceRunning() {
@@ -19,10 +20,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onConfigChanged: { $0.save(to: .standard) }
         )
         let systemMonitor = SystemMonitorWidget()
+        let antigravityUsage = AntigravityUsageWidget()
 
         let widgets: [any NotchWidget] = [
             pomodoro,
             systemMonitor,
+            antigravityUsage,
         ]
 
         let tabs: [NotchTab] = [
@@ -40,6 +43,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 widgetIDs: [systemMonitor.id],
                 expandedSize: CGSize(width: 504, height: 198)
             ),
+            NotchTab(
+                id: "antigravity-usage",
+                title: "Antigravity",
+                iconName: "sparkles",
+                widgetIDs: [antigravityUsage.id],
+                expandedSize: CGSize(width: 504, height: 224)
+            ),
         ]
 
         let coordinator = NotchCoordinator(
@@ -52,9 +62,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         coordinator.start()
         self.coordinator = coordinator
+        self.antigravityUsage = antigravityUsage
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        antigravityUsage?.store.stop()
         coordinator?.stop()
     }
 
