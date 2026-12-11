@@ -12,8 +12,7 @@ public struct ThemeSwitcherPreferences: Sendable, Equatable {
 
     public static let `default` = ThemeSwitcherPreferences(
         selectedThemeID: nil,
-        // Chrome は動作確認後に判断できるよう初期状態では OFF とする
-        enabledTargets: [.ghostty, .vscode]
+        enabledTargets: [.ghostty, .vscode, .neovim]
     )
 
     public init(selectedThemeID: String?, enabledTargets: Set<ThemeTarget>) {
@@ -53,7 +52,6 @@ public final class ThemeSwitcherStore {
     public private(set) var enabledTargets: Set<ThemeTarget>
     public private(set) var isApplying: Bool = false
     public private(set) var statusSummary: ThemeStatusSummary?
-    public private(set) var hasAppliedChromePolicy: Bool = false
 
     private let applier: any ThemeTargetApplying
     private let appearanceStore: NotchAppearanceStore
@@ -91,12 +89,6 @@ public final class ThemeSwitcherStore {
             let reports = await self.applier.apply(preset: preset, targets: targets)
             guard !Task.isCancelled else { return }
 
-            if reports.contains(where: {
-                $0.target == .chrome && ($0.outcome == .applied || Self.isWarning($0.outcome))
-            }) {
-                self.hasAppliedChromePolicy = true
-            }
-
             self.statusSummary = ThemeConfigEngine.summarizeApplyReports(
                 reports,
                 presetName: preset.displayName
@@ -114,30 +106,6 @@ public final class ThemeSwitcherStore {
         persistPreferences()
     }
 
-    public func resetChromePolicy() {
-        applyTask?.cancel()
-        isApplying = true
-        applyTask = Task { [weak self] in
-            guard let self else { return }
-            let outcome = await self.applier.resetChromeThemePolicy()
-            guard !Task.isCancelled else { return }
-
-            switch outcome {
-            case .applied, .appliedWithWarning:
-                self.hasAppliedChromePolicy = false
-                self.statusSummary = ThemeStatusSummary(
-                    text: "Chrome テーマポリシーを解除しました",
-                    level: .success
-                )
-            case .skipped(let reason):
-                self.statusSummary = ThemeStatusSummary(text: "Chrome: \(reason)", level: .warning)
-            case .failed(let reason):
-                self.statusSummary = ThemeStatusSummary(text: "Chrome: \(reason)", level: .error)
-            }
-            self.isApplying = false
-        }
-    }
-
     private func persistPreferences() {
         onPreferencesChanged?(
             ThemeSwitcherPreferences(
@@ -145,10 +113,5 @@ public final class ThemeSwitcherStore {
                 enabledTargets: enabledTargets
             )
         )
-    }
-
-    private static func isWarning(_ outcome: ThemeTargetOutcome) -> Bool {
-        if case .appliedWithWarning = outcome { return true }
-        return false
     }
 }

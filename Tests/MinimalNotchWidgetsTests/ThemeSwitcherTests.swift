@@ -4,26 +4,15 @@ import Testing
 
 private actor MockThemeApplier: ThemeTargetApplying {
     private(set) var appliedCalls: [(ThemePreset, Set<ThemeTarget>)] = []
-    private(set) var resetChromeCallCount = 0
     private let reports: [ThemeTargetReport]
-    private let resetOutcome: ThemeTargetOutcome
 
-    init(
-        reports: [ThemeTargetReport] = [],
-        resetOutcome: ThemeTargetOutcome = .applied
-    ) {
+    init(reports: [ThemeTargetReport] = []) {
         self.reports = reports
-        self.resetOutcome = resetOutcome
     }
 
     func apply(preset: ThemePreset, targets: Set<ThemeTarget>) async -> [ThemeTargetReport] {
         appliedCalls.append((preset, targets))
         return reports
-    }
-
-    func resetChromeThemePolicy() async -> ThemeTargetOutcome {
-        resetChromeCallCount += 1
-        return resetOutcome
     }
 }
 
@@ -50,6 +39,8 @@ struct ThemeSwitcherTests {
         #expect(presets.filter { $0.appearance == .light }.count == 2)
         #expect(ThemePreset.catppuccinFrappe.ghosttyThemeName == "Catppuccin Frappe")
         #expect(ThemePreset.catppuccinFrappe.vscodeThemeName == "Catppuccin Frappé")
+        #expect(ThemePreset.catppuccinFrappe.neovimColorscheme == "catppuccin-frappe")
+        #expect(ThemePreset.rosePineDawn.neovimColorscheme == "rose-pine-dawn")
         #expect(ThemePreset.catppuccinLatte.notchPalette.isLightCardSurface == true)
         #expect(ThemePreset.rosePineDawn.notchPalette.isLightCardSurface == true)
         #expect(ThemePreset.rosePine.notchPalette.isLightCardSurface == false)
@@ -151,6 +142,82 @@ struct ThemeSwitcherTests {
         #expect(updated.contains("\"workbench.colorTheme\": \"Rosé Pine\""))
     }
 
+    // MARK: - Neovim (LazyVim)
+
+    @Test("LazyVim colorscheme.lua の colorscheme 行をコメントやインデントを保って差し替える")
+    func updatesNeovimColorschemePreservingComments() {
+        let original = """
+        return {
+          {
+            "neanias/everforest-nvim",
+          },
+          {
+            "LazyVim/LazyVim",
+            opts = {
+              -- colorscheme = "tokyonight",
+              colorscheme = "catppuccin", -- active theme
+              -- background = "hard",
+            },
+          },
+        }
+        """
+
+        let updated = ThemeConfigEngine.updateNeovimColorscheme(original, colorschemeName: "rose-pine-moon")
+        let expected = """
+        return {
+          {
+            "neanias/everforest-nvim",
+          },
+          {
+            "LazyVim/LazyVim",
+            opts = {
+              -- colorscheme = "tokyonight",
+              colorscheme = "rose-pine-moon", -- active theme
+              -- background = "hard",
+            },
+          },
+        }
+        """
+        #expect(updated == expected)
+    }
+
+    @Test("Neovim のシングルクォート形式・空ファイル・未定義ファイルを正しく扱う")
+    func handlesNeovimSingleQuoteEmptyAndMissingLines() {
+        let singleQuoted = "  colorscheme = 'catppuccin-latte',\n"
+        #expect(
+            ThemeConfigEngine.updateNeovimColorscheme(singleQuoted, colorschemeName: "rose-pine-dawn")
+                == "  colorscheme = 'rose-pine-dawn',\n"
+        )
+
+        let generated = ThemeConfigEngine.updateNeovimColorscheme("", colorschemeName: "catppuccin-mocha")
+        #expect(generated?.contains("colorscheme = \"catppuccin-mocha\"") == true)
+
+        let missing = "return { { \"folke/which-key.nvim\" } }\n"
+        #expect(ThemeConfigEngine.updateNeovimColorscheme(missing, colorschemeName: "catppuccin-mocha") == nil)
+    }
+
+    @Test("Neovim ソケットPIDパース・実行ファイル解決・ライブ切替コマンド生成が正しく動く")
+    func parsesNeovimSocketPIDAndBuildsLiveReloadExpression() {
+        #expect(ThemeConfigEngine.parseNeovimSocketPID(fileName: "nvim.37090.0") == 37090)
+        #expect(ThemeConfigEngine.parseNeovimSocketPID(fileName: "other.123.0") == nil)
+        #expect(ThemeConfigEngine.parseNeovimSocketPID(fileName: "nvim.abc.0") == nil)
+
+        #expect(
+            ThemeConfigEngine.neovimLiveReloadExpression(colorschemeName: "catppuccin-latte", appearance: .light)
+                == "execute('set background=light | silent! colorscheme catppuccin-latte')"
+        )
+        #expect(
+            ThemeConfigEngine.neovimLiveReloadExpression(colorschemeName: "rose-pine-main", appearance: .dark)
+                == "execute('set background=dark | silent! colorscheme rose-pine-main')"
+        )
+
+        let resolved = ThemeConfigEngine.resolveNeovimExecutablePath(
+            environment: ["PATH": "/usr/bin:/bin"],
+            fileExists: { $0 == "/opt/homebrew/bin/nvim" }
+        )
+        #expect(resolved == "/opt/homebrew/bin/nvim")
+    }
+
     // MARK: - Status Summary
 
     @Test("適用レポートのサマリーを優先度に応じて整形する")
@@ -159,19 +226,20 @@ struct ThemeSwitcherTests {
             [
                 ThemeTargetReport(target: .ghostty, outcome: .applied),
                 ThemeTargetReport(target: .vscode, outcome: .applied),
+                ThemeTargetReport(target: .neovim, outcome: .applied),
             ],
             presetName: "Catppuccin Mocha"
         )
-        #expect(success == ThemeStatusSummary(text: "Catppuccin Mocha → Ghostty・VS Code", level: .success))
+        #expect(success == ThemeStatusSummary(text: "Catppuccin Mocha → Ghostty・VS Code・Neovim", level: .success))
 
         let warning = ThemeConfigEngine.summarizeApplyReports(
             [
                 ThemeTargetReport(target: .ghostty, outcome: .applied),
-                ThemeTargetReport(target: .vscode, outcome: .appliedWithWarning("VS Code: mvllow.rose-pine 未導入")),
+                ThemeTargetReport(target: .neovim, outcome: .appliedWithWarning("Neovim: rose-pine 未導入")),
             ],
             presetName: "Rosé Pine"
         )
-        #expect(warning == ThemeStatusSummary(text: "VS Code: mvllow.rose-pine 未導入", level: .warning))
+        #expect(warning == ThemeStatusSummary(text: "Neovim: rose-pine 未導入", level: .warning))
 
         let notchOnly = ThemeConfigEngine.summarizeApplyReports([], presetName: "Rosé Pine Dawn")
         #expect(notchOnly == ThemeStatusSummary(text: "Rosé Pine Dawn（ノッチのみ更新）", level: .success))
@@ -179,8 +247,8 @@ struct ThemeSwitcherTests {
 
     // MARK: - Applier Integration (Isolated Temp Dir)
 
-    @Test("MacOSThemeTargetApplier が Ghostty / VS Code / Chrome へ正しく適用し Chrome ポリシーを解除できる")
-    func applierUpdatesFilesAndRunsExpectedCommands() async throws {
+    @Test("MacOSThemeTargetApplier が Ghostty / VS Code / Neovim のファイル更新とライブ反映を行う")
+    func applierUpdatesFilesAndLiveReloadsTargets() async throws {
         let fileManager = FileManager.default
         let tempHome = fileManager.temporaryDirectory
             .appendingPathComponent("minimal-notch-theme-test-\(UUID().uuidString)")
@@ -189,70 +257,89 @@ struct ThemeSwitcherTests {
         let ghosttyDir = tempHome.appendingPathComponent(".config/ghostty")
         let vscodeDir = tempHome.appendingPathComponent("Library/Application Support/Code/User")
         let extensionsDir = tempHome.appendingPathComponent(".vscode/extensions/catppuccin.catppuccin-vsc-3.19.0")
-        try fileManager.createDirectory(at: ghosttyDir, withIntermediateDirectories: true)
-        try fileManager.createDirectory(at: vscodeDir, withIntermediateDirectories: true)
-        try fileManager.createDirectory(at: extensionsDir, withIntermediateDirectories: true)
+        let nvimPluginsDir = tempHome.appendingPathComponent(".config/nvim/lua/plugins")
+        let nvimLazyDir = tempHome.appendingPathComponent(".local/share/nvim/lazy/catppuccin")
+        let socketRoot = tempHome.appendingPathComponent("tmp/nvim.tester/abc123")
+
+        for dir in [ghosttyDir, vscodeDir, extensionsDir, nvimPluginsDir, nvimLazyDir, socketRoot] {
+            try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
 
         let ghosttyConfig = ghosttyDir.appendingPathComponent("config")
         let vscodeSettings = vscodeDir.appendingPathComponent("settings.json")
+        let nvimColorscheme = nvimPluginsDir.appendingPathComponent("colorscheme.lua")
+        let liveSocket = socketRoot.appendingPathComponent("nvim.4242.0")
+        let staleSocket = socketRoot.appendingPathComponent("nvim.9999.0")
+
         try "theme = Catppuccin Mocha\n".write(to: ghosttyConfig, atomically: true, encoding: .utf8)
         try "{\n    \"workbench.colorTheme\": \"Catppuccin Mocha\"\n}\n".write(
             to: vscodeSettings,
             atomically: true,
             encoding: .utf8
         )
+        try """
+        return {
+          {
+            "LazyVim/LazyVim",
+            opts = {
+              colorscheme = "catppuccin",
+            },
+          },
+        }
+        """.write(to: nvimColorscheme, atomically: true, encoding: .utf8)
+        try Data().write(to: liveSocket)
+        try Data().write(to: staleSocket)
 
         let recorded = RecordedCommands()
         let applier = MacOSThemeTargetApplier(
             homeDirectory: tempHome,
+            socketSearchDirectories: [tempHome.appendingPathComponent("tmp/nvim.tester")],
+            environment: ["PATH": "/usr/bin"],
             runProcess: { executable, args in
                 await recorded.record(executable, args)
                 return ProcessExecutionResult(terminationStatus: 0)
-            }
+            },
+            isProcessAlive: { pid in pid == 4242 },
+            isExecutableFile: { $0 == "/opt/homebrew/bin/nvim" }
         )
 
         let reports = await applier.apply(
             preset: .catppuccinLatte,
-            targets: [.ghostty, .vscode, .chrome]
+            targets: [.ghostty, .vscode, .neovim]
         )
 
         #expect(reports == [
             ThemeTargetReport(target: .ghostty, outcome: .applied),
             ThemeTargetReport(target: .vscode, outcome: .applied),
-            ThemeTargetReport(target: .chrome, outcome: .applied),
+            ThemeTargetReport(target: .neovim, outcome: .applied),
         ])
 
-        let updatedGhostty = try String(contentsOf: ghosttyConfig, encoding: .utf8)
-        #expect(updatedGhostty == "theme = Catppuccin Latte\n")
-
-        let updatedVSCode = try String(contentsOf: vscodeSettings, encoding: .utf8)
-        #expect(updatedVSCode.contains("\"workbench.colorTheme\": \"Catppuccin Latte\""))
+        #expect(try String(contentsOf: ghosttyConfig, encoding: .utf8) == "theme = Catppuccin Latte\n")
+        #expect(try String(contentsOf: vscodeSettings, encoding: .utf8).contains("\"workbench.colorTheme\": \"Catppuccin Latte\""))
+        #expect(try String(contentsOf: nvimColorscheme, encoding: .utf8).contains("colorscheme = \"catppuccin-latte\""))
 
         let calls = await recorded.calls
+        let resolvedLiveSocketPath = liveSocket.resolvingSymlinksInPath().path
+        let resolvedStaleSocketPath = staleSocket.resolvingSymlinksInPath().path
         #expect(calls.contains { $0.0 == "/usr/bin/pkill" && $0.1 == ["-USR2", "-x", "ghostty"] })
         #expect(calls.contains {
-            $0.0 == "/usr/bin/defaults" &&
-            $0.1 == ["write", "com.google.Chrome", "BrowserThemeColor", "-string", "#EFF1F5"]
+            $0.0 == "/opt/homebrew/bin/nvim" &&
+            $0.1 == [
+                "--server",
+                resolvedLiveSocketPath,
+                "--remote-expr",
+                "execute('set background=light | silent! colorscheme catppuccin-latte')",
+            ]
         })
-        #expect(calls.contains {
-            $0.0 == "/usr/bin/open" &&
-            $0.1 == ["-g", "-a", "Google Chrome", "--args", "--refresh-platform-policy", "--no-startup-window"]
-        })
+        // 死んだ PID のソケットには送らない
+        #expect(!calls.contains { $0.1.contains(resolvedStaleSocketPath) })
 
-        // 未導入拡張（Rosé Pine）を選んだ場合は警告を返す
-        let roseReports = await applier.apply(preset: .rosePine, targets: [.vscode])
+        // 未導入プラグイン（Rosé Pine）を選んだ場合は警告を返す
+        let roseReports = await applier.apply(preset: .rosePine, targets: [.vscode, .neovim])
         #expect(roseReports == [
             ThemeTargetReport(target: .vscode, outcome: .appliedWithWarning("VS Code: mvllow.rose-pine 未導入")),
+            ThemeTargetReport(target: .neovim, outcome: .appliedWithWarning("Neovim: rose-pine 未導入")),
         ])
-
-        // Chrome ポリシー解除
-        let resetOutcome = await applier.resetChromeThemePolicy()
-        #expect(resetOutcome == .applied)
-        let allCalls = await recorded.calls
-        #expect(allCalls.contains {
-            $0.0 == "/usr/bin/defaults" &&
-            $0.1 == ["delete", "com.google.Chrome", "BrowserThemeColor"]
-        })
     }
 
     // MARK: - Store
@@ -264,6 +351,7 @@ struct ThemeSwitcherTests {
         let mockApplier = MockThemeApplier(reports: [
             ThemeTargetReport(target: .ghostty, outcome: .applied),
             ThemeTargetReport(target: .vscode, outcome: .applied),
+            ThemeTargetReport(target: .neovim, outcome: .applied),
         ])
         var savedPreferences: ThemeSwitcherPreferences?
 
@@ -274,24 +362,23 @@ struct ThemeSwitcherTests {
             onPreferencesChanged: { savedPreferences = $0 }
         )
 
-        #expect(store.enabledTargets == [.ghostty, .vscode])
+        #expect(store.enabledTargets == [.ghostty, .vscode, .neovim])
         store.selectTheme(.rosePineMoon)
 
         #expect(store.selectedThemeID == ThemePreset.rosePineMoon.id)
         #expect(appearanceStore.palette == ThemePreset.rosePineMoon.notchPalette)
         #expect(savedPreferences == ThemeSwitcherPreferences(
             selectedThemeID: ThemePreset.rosePineMoon.id,
-            enabledTargets: [.ghostty, .vscode]
+            enabledTargets: [.ghostty, .vscode, .neovim]
         ))
 
-        // 非同期の適用タスク完了を待つ
         for _ in 0..<20 where store.isApplying {
             try await Task.sleep(for: .milliseconds(10))
         }
 
         #expect(store.isApplying == false)
         #expect(store.statusSummary == ThemeStatusSummary(
-            text: "Rosé Pine Moon → Ghostty・VS Code",
+            text: "Rosé Pine Moon → Ghostty・VS Code・Neovim",
             level: .success
         ))
     }

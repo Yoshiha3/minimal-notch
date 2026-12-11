@@ -410,6 +410,116 @@ public enum ThemeConfigEngine {
         return "\"\(escaped)\""
     }
 
+    // MARK: - Neovim (LazyVim colorscheme.lua)
+
+    /// LazyVim の `colorscheme.lua` 内の `colorscheme = "..."` をコメント・書式を保持したまま差し替える。
+    /// 空文字の場合は最小構成を生成し、既存ファイルに `colorscheme = "..."` が見当たらない場合は `nil` を返す。
+    public static func updateNeovimColorscheme(_ content: String, colorschemeName: String) -> String? {
+        if content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return """
+            return {
+              {
+                "LazyVim/LazyVim",
+                opts = {
+                  colorscheme = "\(colorschemeName)",
+                },
+              },
+            }
+
+            """
+        }
+
+        let hasTrailingNewline = content.hasSuffix("\n")
+        var lines = content.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        if hasTrailingNewline, lines.last == "" {
+            lines.removeLast()
+        }
+
+        var replaced = false
+        for index in lines.indices {
+            if let updatedLine = replaceNeovimColorschemeLine(lines[index], colorschemeName: colorschemeName) {
+                lines[index] = updatedLine
+                replaced = true
+            }
+        }
+
+        guard replaced else { return nil }
+        return lines.joined(separator: "\n") + (hasTrailingNewline ? "\n" : "")
+    }
+
+    private static func replaceNeovimColorschemeLine(_ line: String, colorschemeName: String) -> String? {
+        guard let firstNonSpace = line.firstIndex(where: { $0 != " " && $0 != "\t" }) else {
+            return nil
+        }
+        let trimmed = line[firstNonSpace...]
+        // Lua コメント行はスキップ
+        if trimmed.hasPrefix("--") { return nil }
+        guard trimmed.hasPrefix("colorscheme") else { return nil }
+
+        let afterKey = trimmed.index(trimmed.startIndex, offsetBy: "colorscheme".count)
+        guard afterKey < trimmed.endIndex else { return nil }
+        let afterKeyChar = trimmed[afterKey]
+        guard afterKeyChar == " " || afterKeyChar == "\t" || afterKeyChar == "=" else {
+            return nil
+        }
+
+        var cursor = afterKey
+        while cursor < trimmed.endIndex && (trimmed[cursor] == " " || trimmed[cursor] == "\t") {
+            cursor = trimmed.index(after: cursor)
+        }
+        guard cursor < trimmed.endIndex, trimmed[cursor] == "=" else { return nil }
+        cursor = trimmed.index(after: cursor)
+
+        while cursor < trimmed.endIndex && (trimmed[cursor] == " " || trimmed[cursor] == "\t") {
+            cursor = trimmed.index(after: cursor)
+        }
+        guard cursor < trimmed.endIndex else { return nil }
+
+        let quote = trimmed[cursor]
+        guard quote == "\"" || quote == "'" else { return nil }
+        let valueStart = trimmed.index(after: cursor)
+        guard let valueEnd = trimmed[valueStart...].firstIndex(of: quote) else { return nil }
+
+        var updated = line
+        updated.replaceSubrange(valueStart..<valueEnd, with: colorschemeName)
+        return updated
+    }
+
+    /// 起動中 Neovim へ `--remote-expr` で送るライブ切替コマンドを組み立てる。
+    public static func neovimLiveReloadExpression(
+        colorschemeName: String,
+        appearance: ThemeAppearance
+    ) -> String {
+        let background = appearance == .dark ? "dark" : "light"
+        return "execute('set background=\(background) | silent! colorscheme \(colorschemeName)')"
+    }
+
+    /// Neovim ソケットファイル名（例: `nvim.37090.0`）から PID を抽出する。
+    public static func parseNeovimSocketPID(fileName: String) -> Int32? {
+        let parts = fileName.split(separator: ".")
+        guard parts.count >= 3, parts[0] == "nvim" else { return nil }
+        return Int32(parts[1])
+    }
+
+    /// `.app` バンドル起動時でも検出できるよう `nvim` 実行ファイルパスを解決する。
+    public static func resolveNeovimExecutablePath(
+        environment: [String: String],
+        fileExists: (String) -> Bool
+    ) -> String? {
+        var candidates: [String] = [
+            "/opt/homebrew/bin/nvim",
+            "/usr/local/bin/nvim",
+            "/usr/bin/nvim",
+        ]
+        if let pathValue = environment["PATH"] {
+            let fromPath = pathValue
+                .split(separator: ":")
+                .map { "\($0)/nvim" }
+            candidates = fromPath + candidates
+        }
+        return candidates.first(where: fileExists)
+    }
+
     // MARK: - ステータス整形
 
     public static func summarizeApplyReports(

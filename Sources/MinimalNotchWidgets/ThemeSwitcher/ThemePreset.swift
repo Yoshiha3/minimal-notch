@@ -36,7 +36,7 @@ public enum ThemeAppearance: String, Sendable, Equatable {
 public enum ThemeTarget: String, CaseIterable, Sendable, Equatable, Hashable, Identifiable {
     case ghostty
     case vscode
-    case chrome
+    case neovim
 
     public var id: String { rawValue }
 
@@ -44,7 +44,7 @@ public enum ThemeTarget: String, CaseIterable, Sendable, Equatable, Hashable, Id
         switch self {
         case .ghostty: "Ghostty"
         case .vscode: "VS Code"
-        case .chrome: "Chrome"
+        case .neovim: "Neovim"
         }
     }
 
@@ -52,7 +52,7 @@ public enum ThemeTarget: String, CaseIterable, Sendable, Equatable, Hashable, Id
         switch self {
         case .ghostty: "terminal"
         case .vscode: "chevron.left.forwardslash.chevron.right"
-        case .chrome: "globe"
+        case .neovim: "doc.text"
         }
     }
 }
@@ -66,7 +66,8 @@ public struct ThemePreset: Sendable, Equatable, Identifiable {
     public let ghosttyThemeName: String
     public let vscodeThemeName: String
     public let vscodeExtensionID: String
-    public let chromeThemeHex: String
+    public let neovimColorscheme: String
+    public let neovimPluginName: String
     public let previewBase: ThemeRGBColor
     public let previewText: ThemeRGBColor
     public let previewSwatches: [ThemeRGBColor]
@@ -101,7 +102,8 @@ public struct ThemePreset: Sendable, Equatable, Identifiable {
         ghosttyThemeName: "Catppuccin Mocha",
         vscodeThemeName: "Catppuccin Mocha",
         vscodeExtensionID: "catppuccin.catppuccin-vsc",
-        chromeThemeHex: "#1E1E2E",
+        neovimColorscheme: "catppuccin-mocha",
+        neovimPluginName: "catppuccin",
         previewBase: ThemeRGBColor(hex: 0x1E1E2E),
         previewText: ThemeRGBColor(hex: 0xCDD6F4),
         previewSwatches: [
@@ -139,7 +141,8 @@ public struct ThemePreset: Sendable, Equatable, Identifiable {
         ghosttyThemeName: "Catppuccin Macchiato",
         vscodeThemeName: "Catppuccin Macchiato",
         vscodeExtensionID: "catppuccin.catppuccin-vsc",
-        chromeThemeHex: "#24273A",
+        neovimColorscheme: "catppuccin-macchiato",
+        neovimPluginName: "catppuccin",
         previewBase: ThemeRGBColor(hex: 0x24273A),
         previewText: ThemeRGBColor(hex: 0xCAD3F5),
         previewSwatches: [
@@ -177,7 +180,8 @@ public struct ThemePreset: Sendable, Equatable, Identifiable {
         ghosttyThemeName: "Catppuccin Frappe",
         vscodeThemeName: "Catppuccin Frappé",
         vscodeExtensionID: "catppuccin.catppuccin-vsc",
-        chromeThemeHex: "#303446",
+        neovimColorscheme: "catppuccin-frappe",
+        neovimPluginName: "catppuccin",
         previewBase: ThemeRGBColor(hex: 0x303446),
         previewText: ThemeRGBColor(hex: 0xC6D0F5),
         previewSwatches: [
@@ -215,7 +219,8 @@ public struct ThemePreset: Sendable, Equatable, Identifiable {
         ghosttyThemeName: "Catppuccin Latte",
         vscodeThemeName: "Catppuccin Latte",
         vscodeExtensionID: "catppuccin.catppuccin-vsc",
-        chromeThemeHex: "#EFF1F5",
+        neovimColorscheme: "catppuccin-latte",
+        neovimPluginName: "catppuccin",
         previewBase: ThemeRGBColor(hex: 0xEFF1F5),
         previewText: ThemeRGBColor(hex: 0x4C4F69),
         previewSwatches: [
@@ -256,7 +261,8 @@ public struct ThemePreset: Sendable, Equatable, Identifiable {
         ghosttyThemeName: "Rose Pine",
         vscodeThemeName: "Rosé Pine",
         vscodeExtensionID: "mvllow.rose-pine",
-        chromeThemeHex: "#191724",
+        neovimColorscheme: "rose-pine-main",
+        neovimPluginName: "rose-pine",
         previewBase: ThemeRGBColor(hex: 0x191724),
         previewText: ThemeRGBColor(hex: 0xE0DEF4),
         previewSwatches: [
@@ -294,7 +300,8 @@ public struct ThemePreset: Sendable, Equatable, Identifiable {
         ghosttyThemeName: "Rose Pine Moon",
         vscodeThemeName: "Rosé Pine Moon",
         vscodeExtensionID: "mvllow.rose-pine",
-        chromeThemeHex: "#232136",
+        neovimColorscheme: "rose-pine-moon",
+        neovimPluginName: "rose-pine",
         previewBase: ThemeRGBColor(hex: 0x232136),
         previewText: ThemeRGBColor(hex: 0xE0DEF4),
         previewSwatches: [
@@ -332,7 +339,8 @@ public struct ThemePreset: Sendable, Equatable, Identifiable {
         ghosttyThemeName: "Rose Pine Dawn",
         vscodeThemeName: "Rosé Pine Dawn",
         vscodeExtensionID: "mvllow.rose-pine",
-        chromeThemeHex: "#FAF4ED",
+        neovimColorscheme: "rose-pine-dawn",
+        neovimPluginName: "rose-pine",
         previewBase: ThemeRGBColor(hex: 0xFAF4ED),
         previewText: ThemeRGBColor(hex: 0x575279),
         previewSwatches: [

@@ -27,27 +27,6 @@ public struct ThemeSwitcherView: View {
                 ForEach(ThemeTarget.allCases) { target in
                     targetToggleChip(for: target)
                 }
-
-                if store.enabledTargets.contains(.chrome) || store.hasAppliedChromePolicy {
-                    Button {
-                        store.resetChromePolicy()
-                    } label: {
-                        HStack(spacing: 3) {
-                            Image(systemName: "arrow.uturn.backward")
-                                .font(.system(size: 8.5, weight: .semibold))
-                            Text("Chrome解除")
-                                .font(.system(size: 9, weight: .medium, design: .rounded))
-                        }
-                        .foregroundStyle(CaelestiaPalette.onNotchVariant)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 3)
-                        .background(CaelestiaPalette.notchControlSurface, in: Capsule())
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(store.isApplying)
-                    .help("Chrome の BrowserThemeColor ポリシーを削除して元に戻す")
-                }
             }
 
             Spacer(minLength: 4)
