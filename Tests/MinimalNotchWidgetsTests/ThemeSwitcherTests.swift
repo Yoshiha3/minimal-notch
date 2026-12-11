@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Testing
 @testable import MinimalNotchWidgets
@@ -15,6 +16,58 @@ private actor RecordedCommands {
 
     func record(_ executablePath: String, _ arguments: [String]) {
         calls.append((executablePath, arguments))
+    }
+}
+
+private actor RecordedEvents {
+    private(set) var events: [String] = []
+
+    func append(_ event: String) {
+        events.append(event)
+    }
+}
+
+private final class StubTransitionSession: ThemeTransitionSession {
+    private let events: RecordedEvents
+
+    init(events: RecordedEvents) {
+        self.events = events
+    }
+
+    func revealAndFinish() async {
+        await events.append("reveal")
+    }
+
+    func cancel() async {
+        await events.append("cancel")
+    }
+}
+
+private final class StubTransitionPerformer: ThemeTransitionPerforming {
+    private let events: RecordedEvents
+    private let shouldCreateSession: Bool
+
+    init(events: RecordedEvents, shouldCreateSession: Bool) {
+        self.events = events
+        self.shouldCreateSession = shouldCreateSession
+    }
+
+    func prepareTransition() async -> (any ThemeTransitionSession)? {
+        await events.append("prepare")
+        guard shouldCreateSession else { return nil }
+        return StubTransitionSession(events: events)
+    }
+}
+
+private actor EventRecordingApplier: ThemeTargetApplying {
+    private let events: RecordedEvents
+
+    init(events: RecordedEvents) {
+        self.events = events
+    }
+
+    func apply(preset: ThemePreset, targets: Set<ThemeTarget>) async {
+        await events.append("apply:\(preset.id)")
     }
 }
 
@@ -371,5 +424,114 @@ struct ThemeSwitcherTests {
         #expect(applied.count == 1)
         #expect(applied.first?.0 == .rosePineMoon)
         #expect(applied.first?.1 == [.ghostty, .vscode, .neovim, .macOSAppearance])
+    }
+
+    // MARK: - Circular Reveal Transition Geometry & Orchestration
+
+    @Test("ThemeRevealGeometry がノッチ起点・ローカル座標・最大半径・所要時間を正しく算出する")
+    func calculatesRevealGeometryForSingleAndMultiDisplay() {
+        let primaryFrame = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        let externalFrame = CGRect(x: 1512, y: 0, width: 1920, height: 1080)
+        let notchRect = CGRect(x: 656, y: 950, width: 200, height: 32)
+
+        let origin = ThemeRevealGeometry.notchOrigin(in: notchRect)
+        #expect(origin == CGPoint(x: 756, y: 966))
+
+        #expect(
+            ThemeRevealGeometry.localOrigin(globalOrigin: origin, in: primaryFrame)
+                == CGPoint(x: 756, y: 966)
+        )
+        #expect(
+            ThemeRevealGeometry.localOrigin(globalOrigin: origin, in: externalFrame)
+                == CGPoint(x: -756, y: 966)
+        )
+
+        let singleMax = ThemeRevealGeometry.maxRadius(from: origin, covering: [primaryFrame])
+        #expect(abs(singleMax - hypot(756, 966)) < 0.001)
+
+        let multiMax = ThemeRevealGeometry.maxRadius(
+            from: origin,
+            covering: [primaryFrame, externalFrame]
+        )
+        let expectedMulti: CGFloat = hypot(3432 - 756, 0 - 966)
+        #expect(abs(multiMax - expectedMulti) < 0.001)
+        #expect(ThemeRevealGeometry.maxRadius(from: origin, covering: []) == 0)
+
+        #expect(ThemeRevealGeometry.revealDuration(forMaxRadius: 1200) == ThemeRevealGeometry.baseRevealDuration)
+        let extended = ThemeRevealGeometry.revealDuration(forMaxRadius: 2600)
+        #expect(extended > ThemeRevealGeometry.baseRevealDuration)
+        #expect(extended <= ThemeRevealGeometry.maxRevealDuration)
+        #expect(ThemeRevealGeometry.revealDuration(forMaxRadius: 10_000) == ThemeRevealGeometry.maxRevealDuration)
+    }
+
+    @Test("ThemeRevealGeometry.settleDelay が対象ターゲットに応じて待機時間を切り替える")
+    func computesSettleDelayByTargets() {
+        #expect(ThemeRevealGeometry.settleDelay(for: []) == .zero)
+        #expect(ThemeRevealGeometry.settleDelay(for: [.ghostty, .neovim]) == .milliseconds(120))
+        #expect(ThemeRevealGeometry.settleDelay(for: [.ghostty, .vscode]) == .milliseconds(260))
+        #expect(ThemeRevealGeometry.settleDelay(for: [.vscode, .macOSAppearance]) == .milliseconds(320))
+    }
+
+    @Test("AnimatedThemeTargetApplier が準備→適用→待機→リビールの順で実行する")
+    func animatedApplierRunsTransitionLifecycleInOrder() async {
+        let events = RecordedEvents()
+        let applier = AnimatedThemeTargetApplier(
+            base: EventRecordingApplier(events: events),
+            transitionPerformer: StubTransitionPerformer(events: events, shouldCreateSession: true),
+            sleep: { delay in
+                await events.append("sleep:\(delay)")
+            }
+        )
+
+        await applier.apply(preset: .nord, targets: [.ghostty, .vscode])
+
+        let recorded = await events.events
+        #expect(recorded == [
+            "prepare",
+            "apply:nord",
+            "sleep:\(Duration.milliseconds(260))",
+            "reveal",
+        ])
+    }
+
+    @Test("AnimatedThemeTargetApplier はキャプチャ不可時にフォールバックし、空ターゲット時は何もしない")
+    func animatedApplierFallbacksWhenSessionUnavailableAndSkipsEmptyTargets() async {
+        let events = RecordedEvents()
+        let applier = AnimatedThemeTargetApplier(
+            base: EventRecordingApplier(events: events),
+            transitionPerformer: StubTransitionPerformer(events: events, shouldCreateSession: false),
+            sleep: { _ in
+                await events.append("sleep")
+            }
+        )
+
+        await applier.apply(preset: .catppuccinMocha, targets: [])
+        #expect(await events.events == [])
+
+        await applier.apply(preset: .catppuccinMocha, targets: [.ghostty])
+        #expect(await events.events == ["prepare", "apply:catppuccin-mocha"])
+    }
+
+    @Test("AnimatedThemeTargetApplier は待機中キャンセル時にセッションを確実に破棄する")
+    func animatedApplierCancelsSessionWhenSleepThrows() async {
+        let events = RecordedEvents()
+        let applier = AnimatedThemeTargetApplier(
+            base: EventRecordingApplier(events: events),
+            transitionPerformer: StubTransitionPerformer(events: events, shouldCreateSession: true),
+            sleep: { _ in
+                await events.append("sleep-cancelled")
+                throw CancellationError()
+            }
+        )
+
+        await applier.apply(preset: .gruvboxDark, targets: [.ghostty])
+
+        let recorded = await events.events
+        #expect(recorded == [
+            "prepare",
+            "apply:gruvbox-dark",
+            "sleep-cancelled",
+            "cancel",
+        ])
     }
 }
