@@ -205,8 +205,11 @@ struct NotchExpandedContainerView: View {
                                 .frame(width: 22, height: 20)
                                 .contentShape(Rectangle())
                         }
-                        .menuStyle(.borderlessButton)
+                        .menuStyle(.button)
+                        .buttonStyle(.plain)
                         .menuIndicator(.hidden)
+                        .frame(width: 22, height: 20)
+                        .fixedSize()
                         .padding(.trailing, 4)
                     }
                 }
@@ -283,6 +286,7 @@ struct NotchExpandedContainerView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .preferredColorScheme(.dark)
         .animation(.spring(response: 0.25, dampingFraction: 0.86), value: viewModel.mode)
         .animation(.spring(response: 0.25, dampingFraction: 0.86), value: viewModel.selectedTabID)
     }
