@@ -6,6 +6,7 @@ APP_NAME="MinimalNotch"
 EXECUTABLE_NAME="MinimalNotchApp"
 BUNDLE_ID="com.minimalnotch.app"
 VERSION="0.1.0"
+DEFAULT_CODESIGN_IDENTITY="MinimalNotch Local Dev"
 
 DIST_DIR="${ROOT_DIR}/dist"
 APP_BUNDLE="${DIST_DIR}/${APP_NAME}.app"
@@ -20,6 +21,7 @@ for arg in "$@"; do
     -h|--help)
       echo "Usage: $0 [--install]"
       echo "  --install  ビルド後に起動中アプリを終了し、${INSTALL_PATH} へ上書き＆再起動する"
+      echo "  CODESIGN_IDENTITY=<証明書名>  署名に使用する証明書を指定（未指定時は \"${DEFAULT_CODESIGN_IDENTITY}\" があれば自動使用、無ければアドホック署名）"
       exit 0
       ;;
     *)
@@ -78,8 +80,22 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" <<EOF
 </plist>
 EOF
 
-echo "Signing ${APP_BUNDLE} (ad-hoc)..."
-codesign --force --deep --sign - "${APP_BUNDLE}"
+SIGN_IDENTITY="${CODESIGN_IDENTITY:-}"
+if [[ -z "${SIGN_IDENTITY}" ]]; then
+  if security find-identity -v -p codesigning 2>/dev/null | grep -Fq "\"${DEFAULT_CODESIGN_IDENTITY}\""; then
+    SIGN_IDENTITY="${DEFAULT_CODESIGN_IDENTITY}"
+  else
+    SIGN_IDENTITY="-"
+  fi
+fi
+
+if [[ "${SIGN_IDENTITY}" == "-" ]]; then
+  echo "Signing ${APP_BUNDLE} (ad-hoc)..."
+  echo "Tip: キーチェーンにコード署名証明書 \"${DEFAULT_CODESIGN_IDENTITY}\" を作成すると、アップデート後も画面収録権限を引き継げます。"
+else
+  echo "Signing ${APP_BUNDLE} with \"${SIGN_IDENTITY}\"..."
+fi
+codesign --force --deep --sign "${SIGN_IDENTITY}" "${APP_BUNDLE}"
 
 echo "Created: ${APP_BUNDLE}"
 
