@@ -28,22 +28,31 @@ private actor RecordedCommands {
 struct ThemeSwitcherTests {
     // MARK: - Presets
 
-    @Test("Catppuccin と Rosé Pine のダーク・ライト両プリセットが定義されている")
+    @Test("全5ファミリー12プリセットのダーク・ライト定義と各アプリ名が整合している")
     func presetsContainBothFamiliesAndAppearances() {
         let presets = ThemePreset.allPresets
-        #expect(presets.count == 7)
+        #expect(presets.count == 12)
         #expect(Set(presets.map(\.id)).count == presets.count)
         #expect(presets.filter { $0.family == .catppuccin }.count == 4)
         #expect(presets.filter { $0.family == .rosePine }.count == 3)
-        #expect(presets.filter { $0.appearance == .dark }.count == 5)
-        #expect(presets.filter { $0.appearance == .light }.count == 2)
+        #expect(presets.filter { $0.family == .nord }.count == 1)
+        #expect(presets.filter { $0.family == .everforest }.count == 2)
+        #expect(presets.filter { $0.family == .gruvbox }.count == 2)
+        #expect(presets.filter { $0.appearance == .dark }.count == 8)
+        #expect(presets.filter { $0.appearance == .light }.count == 4)
         #expect(ThemePreset.catppuccinFrappe.ghosttyThemeName == "Catppuccin Frappe")
         #expect(ThemePreset.catppuccinFrappe.vscodeThemeName == "Catppuccin Frappé")
         #expect(ThemePreset.catppuccinFrappe.neovimColorscheme == "catppuccin-frappe")
         #expect(ThemePreset.rosePineDawn.neovimColorscheme == "rose-pine-dawn")
-        #expect(ThemePreset.catppuccinLatte.appearance == .light)
-        #expect(ThemePreset.rosePineDawn.appearance == .light)
-        #expect(ThemePreset.rosePine.appearance == .dark)
+        #expect(ThemePreset.nord.ghosttyThemeName == "Nord")
+        #expect(ThemePreset.nord.vscodeThemeName == "Nord")
+        #expect(ThemePreset.nord.neovimColorscheme == "nord")
+        #expect(ThemePreset.everforestDark.ghosttyThemeName == "Everforest Dark Med")
+        #expect(ThemePreset.everforestLight.vscodeThemeName == "Everforest Light")
+        #expect(ThemePreset.everforestLight.neovimColorscheme == "everforest")
+        #expect(ThemePreset.gruvboxDark.vscodeThemeName == "Gruvbox Dark Medium")
+        #expect(ThemePreset.gruvboxLight.ghosttyThemeName == "Gruvbox Light")
+        #expect(ThemePreset.gruvboxLight.neovimColorscheme == "gruvbox")
     }
 
     // MARK: - Ghostty Config
@@ -144,7 +153,7 @@ struct ThemeSwitcherTests {
 
     // MARK: - Neovim (LazyVim)
 
-    @Test("LazyVim colorscheme.lua の colorscheme 行をコメントやインデントを保って差し替える")
+    @Test("LazyVim colorscheme.lua の colorscheme 行と background 行をコメントを保って差し替える")
     func updatesNeovimColorschemePreservingComments() {
         let original = """
         return {
@@ -153,6 +162,9 @@ struct ThemeSwitcherTests {
           },
           {
             "LazyVim/LazyVim",
+            init = function()
+              vim.o.background = "dark"
+            end,
             opts = {
               -- colorscheme = "tokyonight",
               colorscheme = "catppuccin", -- active theme
@@ -162,7 +174,11 @@ struct ThemeSwitcherTests {
         }
         """
 
-        let updated = ThemeConfigEngine.updateNeovimColorscheme(original, colorschemeName: "rose-pine-moon")
+        let updated = ThemeConfigEngine.updateNeovimColorscheme(
+            original,
+            colorschemeName: "everforest",
+            appearance: .light
+        )
         let expected = """
         return {
           {
@@ -170,9 +186,12 @@ struct ThemeSwitcherTests {
           },
           {
             "LazyVim/LazyVim",
+            init = function()
+              vim.o.background = "light"
+            end,
             opts = {
               -- colorscheme = "tokyonight",
-              colorscheme = "rose-pine-moon", -- active theme
+              colorscheme = "everforest", -- active theme
               -- background = "hard",
             },
           },

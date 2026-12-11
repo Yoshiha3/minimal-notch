@@ -159,7 +159,8 @@ public final class MacOSThemeTargetApplier: ThemeTargetApplying {
             let existing = (try? String(contentsOf: colorschemeFile, encoding: .utf8)) ?? ""
             guard let updated = ThemeConfigEngine.updateNeovimColorscheme(
                 existing,
-                colorschemeName: preset.neovimColorscheme
+                colorschemeName: preset.neovimColorscheme,
+                appearance: preset.appearance
             ) else {
                 return .skipped("colorscheme未定義")
             }

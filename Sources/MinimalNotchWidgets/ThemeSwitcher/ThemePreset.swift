@@ -26,6 +26,9 @@ public struct ThemeRGBColor: Sendable, Equatable, Hashable {
 public enum ThemeFamily: String, CaseIterable, Sendable, Equatable, Identifiable {
     case catppuccin
     case rosePine
+    case nord
+    case everforest
+    case gruvbox
 
     public var id: String { rawValue }
 
@@ -33,6 +36,9 @@ public enum ThemeFamily: String, CaseIterable, Sendable, Equatable, Identifiable
         switch self {
         case .catppuccin: "Catppuccin"
         case .rosePine: "Rosé Pine"
+        case .nord: "Nord"
+        case .everforest: "Everforest"
+        case .gruvbox: "Gruvbox"
         }
     }
 }
@@ -107,6 +113,11 @@ public struct ThemePreset: Sendable, Equatable, Identifiable {
         .rosePine,
         .rosePineMoon,
         .rosePineDawn,
+        .nord,
+        .everforestDark,
+        .everforestLight,
+        .gruvboxDark,
+        .gruvboxLight,
     ]
 
     public static func preset(id: String) -> ThemePreset? {
@@ -272,6 +283,122 @@ public struct ThemePreset: Sendable, Equatable, Identifiable {
             ThemeRGBColor(hex: 0xD7827E),
             ThemeRGBColor(hex: 0x56949F),
             ThemeRGBColor(hex: 0xB4637A),
+        ]
+    )
+
+    // MARK: - Nord
+
+    public static let nord = ThemePreset(
+        id: "nord",
+        family: .nord,
+        displayName: "Nord",
+        shortName: "Nord",
+        appearance: .dark,
+        ghosttyThemeName: "Nord",
+        vscodeThemeName: "Nord",
+        vscodeExtensionID: "arcticicestudio.nord-visual-studio-code",
+        neovimColorscheme: "nord",
+        neovimPluginName: "nord",
+        previewBase: ThemeRGBColor(hex: 0x2E3440),
+        previewText: ThemeRGBColor(hex: 0xECEFF4),
+        previewAccent: ThemeRGBColor(hex: 0x88C0D0),
+        previewSwatches: [
+            ThemeRGBColor(hex: 0x88C0D0),
+            ThemeRGBColor(hex: 0x81A1C1),
+            ThemeRGBColor(hex: 0xA3BE8C),
+            ThemeRGBColor(hex: 0xBF616A),
+        ]
+    )
+
+    // MARK: - Everforest
+
+    public static let everforestDark = ThemePreset(
+        id: "everforest-dark",
+        family: .everforest,
+        displayName: "Everforest Dark",
+        shortName: "Dark",
+        appearance: .dark,
+        ghosttyThemeName: "Everforest Dark Med",
+        vscodeThemeName: "Everforest Dark",
+        vscodeExtensionID: "reesew.everforest-theme",
+        neovimColorscheme: "everforest",
+        neovimPluginName: "everforest",
+        previewBase: ThemeRGBColor(hex: 0x2D353B),
+        previewText: ThemeRGBColor(hex: 0xD3C6AA),
+        previewAccent: ThemeRGBColor(hex: 0xA7C080),
+        previewSwatches: [
+            ThemeRGBColor(hex: 0xA7C080),
+            ThemeRGBColor(hex: 0x83C092),
+            ThemeRGBColor(hex: 0x7FBBB3),
+            ThemeRGBColor(hex: 0xE67E80),
+        ]
+    )
+
+    public static let everforestLight = ThemePreset(
+        id: "everforest-light",
+        family: .everforest,
+        displayName: "Everforest Light",
+        shortName: "Light",
+        appearance: .light,
+        ghosttyThemeName: "Everforest Light Med",
+        vscodeThemeName: "Everforest Light",
+        vscodeExtensionID: "reesew.everforest-theme",
+        neovimColorscheme: "everforest",
+        neovimPluginName: "everforest",
+        previewBase: ThemeRGBColor(hex: 0xFDF6E3),
+        previewText: ThemeRGBColor(hex: 0x5C6A72),
+        previewAccent: ThemeRGBColor(hex: 0x8DA101),
+        previewSwatches: [
+            ThemeRGBColor(hex: 0x8DA101),
+            ThemeRGBColor(hex: 0x35A77C),
+            ThemeRGBColor(hex: 0x3A94C5),
+            ThemeRGBColor(hex: 0xF85552),
+        ]
+    )
+
+    // MARK: - Gruvbox
+
+    public static let gruvboxDark = ThemePreset(
+        id: "gruvbox-dark",
+        family: .gruvbox,
+        displayName: "Gruvbox Dark",
+        shortName: "Dark",
+        appearance: .dark,
+        ghosttyThemeName: "Gruvbox Dark",
+        vscodeThemeName: "Gruvbox Dark Medium",
+        vscodeExtensionID: "jdinhlife.gruvbox",
+        neovimColorscheme: "gruvbox",
+        neovimPluginName: "gruvbox",
+        previewBase: ThemeRGBColor(hex: 0x282828),
+        previewText: ThemeRGBColor(hex: 0xEBDBB2),
+        previewAccent: ThemeRGBColor(hex: 0xFABD2F),
+        previewSwatches: [
+            ThemeRGBColor(hex: 0xFABD2F),
+            ThemeRGBColor(hex: 0xB8BB26),
+            ThemeRGBColor(hex: 0x83A598),
+            ThemeRGBColor(hex: 0xFB4934),
+        ]
+    )
+
+    public static let gruvboxLight = ThemePreset(
+        id: "gruvbox-light",
+        family: .gruvbox,
+        displayName: "Gruvbox Light",
+        shortName: "Light",
+        appearance: .light,
+        ghosttyThemeName: "Gruvbox Light",
+        vscodeThemeName: "Gruvbox Light Medium",
+        vscodeExtensionID: "jdinhlife.gruvbox",
+        neovimColorscheme: "gruvbox",
+        neovimPluginName: "gruvbox",
+        previewBase: ThemeRGBColor(hex: 0xFBF1C7),
+        previewText: ThemeRGBColor(hex: 0x3C3836),
+        previewAccent: ThemeRGBColor(hex: 0xB57614),
+        previewSwatches: [
+            ThemeRGBColor(hex: 0xB57614),
+            ThemeRGBColor(hex: 0x79740E),
+            ThemeRGBColor(hex: 0x427B58),
+            ThemeRGBColor(hex: 0x9D0006),
         ]
     )
 }

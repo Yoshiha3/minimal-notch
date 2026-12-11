@@ -12,11 +12,7 @@ public struct ThemeSwitcherView: View {
     public var body: some View {
         VStack(spacing: 8) {
             headerBar
-
-            VStack(spacing: 7) {
-                familyRow(family: .catppuccin)
-                familyRow(family: .rosePine)
-            }
+            presetGrid
         }
         .padding(.horizontal, 12)
         .padding(.top, 2)
@@ -92,24 +88,64 @@ public struct ThemeSwitcherView: View {
         .help(help)
     }
 
-    private func familyRow(family: ThemeFamily) -> some View {
-        let presets = ThemePreset.presets(in: family)
-        return VStack(alignment: .leading, spacing: 4) {
-            Text(family.displayName)
-                .font(.system(size: 9.5, weight: .semibold, design: .rounded))
-                .foregroundStyle(CaelestiaPalette.onSurfaceVariant)
-                .padding(.horizontal, 2)
+    private var presetGrid: some View {
+        Grid(alignment: .leading, horizontalSpacing: 7, verticalSpacing: 4) {
+            GridRow {
+                familyHeader(.catppuccin)
+                    .gridCellColumns(4)
+            }
+            GridRow {
+                ForEach(ThemePreset.presets(in: .catppuccin)) { preset in
+                    presetCard(for: preset)
+                }
+            }
 
-            HStack(spacing: 7) {
-                ForEach(presets) { preset in
-                    ThemePresetCard(
-                        preset: preset,
-                        isSelected: store.selectedThemeID == preset.id,
-                        onSelect: { store.selectTheme(preset) }
-                    )
+            GridRow {
+                familyHeader(.rosePine)
+                    .gridCellColumns(3)
+                familyHeader(.nord)
+            }
+            .padding(.top, 3)
+            GridRow {
+                ForEach(ThemePreset.presets(in: .rosePine)) { preset in
+                    presetCard(for: preset)
+                }
+                ForEach(ThemePreset.presets(in: .nord)) { preset in
+                    presetCard(for: preset)
+                }
+            }
+
+            GridRow {
+                familyHeader(.everforest)
+                    .gridCellColumns(2)
+                familyHeader(.gruvbox)
+                    .gridCellColumns(2)
+            }
+            .padding(.top, 3)
+            GridRow {
+                ForEach(ThemePreset.presets(in: .everforest)) { preset in
+                    presetCard(for: preset)
+                }
+                ForEach(ThemePreset.presets(in: .gruvbox)) { preset in
+                    presetCard(for: preset)
                 }
             }
         }
+    }
+
+    private func familyHeader(_ family: ThemeFamily) -> some View {
+        Text(family.displayName)
+            .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+            .foregroundStyle(CaelestiaPalette.onSurfaceVariant)
+            .padding(.horizontal, 2)
+    }
+
+    private func presetCard(for preset: ThemePreset) -> some View {
+        ThemePresetCard(
+            preset: preset,
+            isSelected: store.selectedThemeID == preset.id,
+            onSelect: { store.selectTheme(preset) }
+        )
     }
 }
 

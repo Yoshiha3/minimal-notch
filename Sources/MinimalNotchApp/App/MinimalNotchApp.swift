@@ -60,7 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 title: "テーマ",
                 iconName: "paintpalette",
                 widgetIDs: [themeSwitcher.id],
-                expandedSize: CGSize(width: 504, height: 250)
+                expandedSize: CGSize(width: 504, height: 312)
             ),
         ]
 

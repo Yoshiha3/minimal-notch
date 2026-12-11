@@ -412,14 +412,23 @@ public enum ThemeConfigEngine {
 
     // MARK: - Neovim (LazyVim colorscheme.lua)
 
-    /// LazyVim の `colorscheme.lua` 内の `colorscheme = "..."` をコメント・書式を保持したまま差し替える。
+    /// LazyVim の `colorscheme.lua` 内の `colorscheme = "..."`（および存在すれば `vim.o.background = "..."`）を
+    /// コメント・書式を保持したまま差し替える。
     /// 空文字の場合は最小構成を生成し、既存ファイルに `colorscheme = "..."` が見当たらない場合は `nil` を返す。
-    public static func updateNeovimColorscheme(_ content: String, colorschemeName: String) -> String? {
+    public static func updateNeovimColorscheme(
+        _ content: String,
+        colorschemeName: String,
+        appearance: ThemeAppearance = .dark
+    ) -> String? {
+        let background = appearance == .dark ? "dark" : "light"
         if content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return """
             return {
               {
                 "LazyVim/LazyVim",
+                init = function()
+                  vim.o.background = "\(background)"
+                end,
                 opts = {
                   colorscheme = "\(colorschemeName)",
                 },
@@ -435,28 +444,48 @@ public enum ThemeConfigEngine {
             lines.removeLast()
         }
 
-        var replaced = false
+        var replacedColorscheme = false
         for index in lines.indices {
-            if let updatedLine = replaceNeovimColorschemeLine(lines[index], colorschemeName: colorschemeName) {
+            if let updatedLine = replaceLuaStringAssignment(
+                in: lines[index],
+                key: "colorscheme",
+                newValue: colorschemeName
+            ) {
                 lines[index] = updatedLine
-                replaced = true
+                replacedColorscheme = true
+            } else if let updatedBackground = replaceLuaStringAssignment(
+                in: lines[index],
+                key: "vim.o.background",
+                newValue: background
+            ) {
+                lines[index] = updatedBackground
+            } else if let updatedOptBackground = replaceLuaStringAssignment(
+                in: lines[index],
+                key: "vim.opt.background",
+                newValue: background
+            ) {
+                lines[index] = updatedOptBackground
             }
         }
 
-        guard replaced else { return nil }
+        guard replacedColorscheme else { return nil }
         return lines.joined(separator: "\n") + (hasTrailingNewline ? "\n" : "")
     }
 
-    private static func replaceNeovimColorschemeLine(_ line: String, colorschemeName: String) -> String? {
+    private static func replaceLuaStringAssignment(
+        in line: String,
+        key: String,
+        newValue: String
+    ) -> String? {
         guard let firstNonSpace = line.firstIndex(where: { $0 != " " && $0 != "\t" }) else {
             return nil
         }
         let trimmed = line[firstNonSpace...]
         // Lua コメント行はスキップ
         if trimmed.hasPrefix("--") { return nil }
-        guard trimmed.hasPrefix("colorscheme") else { return nil }
+        guard trimmed.hasPrefix(key) else { return nil }
 
-        let afterKey = trimmed.index(trimmed.startIndex, offsetBy: "colorscheme".count)
+        let afterKey = trimmed.index(trimmed.startIndex, offsetBy: key.count)
         guard afterKey < trimmed.endIndex else { return nil }
         let afterKeyChar = trimmed[afterKey]
         guard afterKeyChar == " " || afterKeyChar == "\t" || afterKeyChar == "=" else {
@@ -481,7 +510,7 @@ public enum ThemeConfigEngine {
         guard let valueEnd = trimmed[valueStart...].firstIndex(of: quote) else { return nil }
 
         var updated = line
-        updated.replaceSubrange(valueStart..<valueEnd, with: colorschemeName)
+        updated.replaceSubrange(valueStart..<valueEnd, with: newValue)
         return updated
     }
 
