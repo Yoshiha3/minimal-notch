@@ -21,8 +21,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         let systemMonitor = SystemMonitorWidget()
         let antigravityUsage = AntigravityUsageWidget()
+        let themeApplier = AnimatedThemeTargetApplier(
+            base: MacOSThemeTargetApplier(),
+            transitionPerformer: ThemeRevealTransitionController()
+        )
         let themeSwitcher = ThemeSwitcherWidget(
             preferences: ThemeSwitcherPreferences.load(from: .standard),
+            applier: themeApplier,
             onPreferencesChanged: { $0.save(to: .standard) }
         )
 

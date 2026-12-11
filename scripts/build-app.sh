@@ -72,6 +72,8 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" <<EOF
     <true/>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>NSScreenCaptureUsageDescription</key>
+    <string>テーマ切り替え時に画面全体のスムーズな円形リビールアニメーションを描画するために使用します。</string>
 </dict>
 </plist>
 EOF
