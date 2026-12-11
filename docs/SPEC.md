@@ -119,10 +119,10 @@ macOS の物理ノッチ領域にマウスをホバーしたときだけ出現�
   - **Catppuccin**: Mocha（Dark）/ Macchiato（Dark）/ Frappé（Dark）/ Latte（Light）
   - **Rosé Pine**: Main（Dark）/ Moon（Dark）/ Dawn（Light）
 - **対象アプリの一括適用とトグル**:
-  - パネル上部のチップから対象アプリ（**Ghostty** / **VS Code** / **Chrome**）を個別に ON / OFF でき、`UserDefaults` へ永続化する（初期値は Ghostty・VS Code が ON、Chrome は試用・動作確認用のため OFF）。
+  - パネル上部のチップから対象アプリ（**Ghostty** / **VS Code** / **Neovim**）を個別に ON / OFF でき、`UserDefaults` へ永続化する（初期値はすべて ON）。
   - **Ghostty**: `~/.config/ghostty/config`（未存在時は `~/Library/Application Support/com.mitchellh.ghostty/` を順に解決）の `theme = ...` 行を書き換え、起動中の Ghostty へ `SIGUSR2` を送信してリロードする。
   - **VS Code**: `~/Library/Application Support/Code/User/settings.json` のコメントや書式（JSONC）を壊さずに `"workbench.colorTheme"` を更新する。手動切替が OS 外観設定で上書きされないよう `"window.autoDetectColorScheme": true` の場合は `false` へ変更し、対応する `preferredDarkColorTheme` / `preferredLightColorTheme` も存在すれば同期する。必要な拡張が未導入の場合はステータスへ控えめに警告表示する。
-  - **Google Chrome（試用）**: `defaults write com.google.Chrome BrowserThemeColor -string "#RRGGBB"` でテーマシード色を設定し、起動中であれば `--refresh-platform-policy --no-startup-window` でポリシー再読み込みを試みる。動作確認後に不要な場合はパネル内の「Chrome解除」ボタンから `defaults delete` でポリシーを即座に削除できる。
+  - **Neovim（LazyVim 対応）**: `~/.config/nvim/lua/plugins/colorscheme.lua` の `colorscheme = "..."` をコメントや書式を保ったまま書き換える。さらに `$TMPDIR/nvim.<user>` 配下の稼働中 Neovim ソケット（生存 PID のみ）を検出し、`nvim --server <socket> --remote-expr` で `background` と `colorscheme` をリアルタイム反映する。必要なテーマプラグインが未導入の場合はステータスへ控えめに警告表示する。
 - **minimal-notch 自身の UI 連動**:
   - 物理ノッチとの一体感を保つため展開パネル外枠の背景は黒のまま固定し、ウィジェット内部のカード背景・ゲージ・アクセント配色のみ選択テーマのパレット（`NotchAppearanceStore`）へ即時連動させる。ライトテーマ選択時も黒背景上の文字・コントロールは視認性を維持する。
 - **タブサイズ**: `504 × 250` で展開する（システムモニタ・Antigravity タブと同幅で滑らかに遷移）。
@@ -152,10 +152,10 @@ macOS の物理ノッチ領域にマウスをホバーしたときだけ出現�
   - **Catppuccin**: Mocha（Dark）/ Macchiato（Dark）/ Frappé（Dark）/ Latte（Light）
   - **Rosé Pine**: Main（Dark）/ Moon（Dark）/ Dawn（Light）
 - **対象アプリの一括適用とトグル**:
-  - パネル上部のチップから対象アプリ（**Ghostty** / **VS Code** / **Chrome**）を個別に ON / OFF でき、`UserDefaults` へ永続化する（初期値は Ghostty・VS Code が ON、Chrome は試用・動作確認用のため OFF）。
+  - パネル上部のチップから対象アプリ（**Ghostty** / **VS Code** / **Neovim**）を個別に ON / OFF でき、`UserDefaults` へ永続化する（初期値はすべて ON）。
   - **Ghostty**: `~/.config/ghostty/config`（未存在時は `~/Library/Application Support/com.mitchellh.ghostty/` を順に解決）の `theme = ...` 行を書き換え、起動中の Ghostty へ `SIGUSR2` を送信してリロードする。
   - **VS Code**: `~/Library/Application Support/Code/User/settings.json` のコメントや書式（JSONC）を壊さずに `"workbench.colorTheme"` を更新する。手動切替が OS 外観設定で上書きされないよう `"window.autoDetectColorScheme": true` の場合は `false` へ変更し、対応する `preferredDarkColorTheme` / `preferredLightColorTheme` も存在すれば同期する。必要な拡張が未導入の場合はステータスへ控えめに警告表示する。
-  - **Google Chrome（試用）**: `defaults write com.google.Chrome BrowserThemeColor -string "#RRGGBB"` でテーマシード色を設定し、起動中であれば `--refresh-platform-policy --no-startup-window` でポリシー再読み込みを試みる。動作確認後に不要な場合はパネル内の「Chrome解除」ボタンから `defaults delete` でポリシーを即座に削除できる。
+  - **Neovim（LazyVim 対応）**: `~/.config/nvim/lua/plugins/colorscheme.lua` の `colorscheme = "..."` をコメントや書式を保ったまま書き換える。さらに `$TMPDIR/nvim.<user>` 配下の稼働中 Neovim ソケット（生存 PID のみ）を検出し、`nvim --server <socket> --remote-expr` で `background` と `colorscheme` をリアルタイム反映する。必要なテーマプラグインが未導入の場合はステータスへ控えめに警告表示する。
 - **minimal-notch 自身の UI 連動**:
   - 物理ノッチとの一体感を保つため展開パネル外枠の背景は黒のまま固定し、ウィジェット内部のカード背景・ゲージ・アクセント配色のみ選択テーマのパレット（`NotchAppearanceStore`）へ即時連動させる。ライトテーマ選択時も黒背景上の文字・コントロールは視認性を維持する。
 - **タブサイズ**: `504 × 250` で展開する（システムモニタ・Antigravity タブと同幅で滑らかに遷移）。
