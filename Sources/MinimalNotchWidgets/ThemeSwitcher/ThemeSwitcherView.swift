@@ -83,6 +83,7 @@ public struct ThemeSwitcherView: View {
                     .strokeBorder(isEnabled ? accentColor.opacity(0.55) : .clear, lineWidth: 0.6)
             )
             .contentShape(Capsule())
+            .animation(.easeOut(duration: 0.15), value: isEnabled)
         }
         .buttonStyle(.plain)
         .help(help)
@@ -208,6 +209,7 @@ private struct ThemePresetCard: View {
                 radius: 4
             )
             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .animation(.easeOut(duration: 0.18), value: isSelected)
         }
         .buttonStyle(.plain)
         .help("\(preset.displayName) (\(preset.appearance.label)) に切り替え")
