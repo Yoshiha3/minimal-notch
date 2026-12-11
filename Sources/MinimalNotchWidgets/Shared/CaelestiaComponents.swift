@@ -1,19 +1,19 @@
 import SwiftUI
 
 enum CaelestiaPalette {
-    // Material Design 3 dark tonal surface hierarchy inspired by Caelestia Shell
-    static let surfaceContainer = Color(red: 0.105, green: 0.100, blue: 0.140)
-    static let surfaceContainerHigh = Color(red: 0.160, green: 0.152, blue: 0.212)
-    static let onSurface = Color(red: 0.935, green: 0.922, blue: 0.975)
-    static let onSurfaceVariant = Color(red: 0.675, green: 0.655, blue: 0.755)
+    // High-contrast dark surface hierarchy
+    static let surfaceContainer = Color(red: 0.067, green: 0.075, blue: 0.102)
+    static let surfaceContainerHigh = Color(red: 0.137, green: 0.149, blue: 0.200)
+    static let onSurface = Color(red: 0.969, green: 0.973, blue: 0.988)
+    static let onSurfaceVariant = Color(red: 0.680, green: 0.700, blue: 0.785)
 
-    // Material You pastel tonal accents
-    static let primary = Color(red: 0.72, green: 0.77, blue: 1.00)
-    static let secondary = Color(red: 0.87, green: 0.72, blue: 1.00)
-    static let tertiary = Color(red: 0.56, green: 0.90, blue: 0.80)
-    static let battery = Color(red: 0.66, green: 0.91, blue: 0.65)
-    static let warning = Color(red: 0.98, green: 0.79, blue: 0.45)
-    static let error = Color(red: 1.00, green: 0.66, blue: 0.63)
+    // Vivid accents tuned for high contrast against dark cards
+    static let primary = Color(red: 0.302, green: 0.565, blue: 1.000)
+    static let secondary = Color(red: 0.776, green: 0.420, blue: 1.000)
+    static let tertiary = Color(red: 0.110, green: 0.898, blue: 0.722)
+    static let battery = Color(red: 0.231, green: 0.902, blue: 0.459)
+    static let warning = Color(red: 1.000, green: 0.690, blue: 0.125)
+    static let error = Color(red: 1.000, green: 0.322, blue: 0.322)
 
     static func accentColor(severity: MetricSeverity, base: Color) -> Color {
         switch severity {
@@ -59,7 +59,7 @@ struct CaelestiaOpenArcGauge: View {
                         style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
                     )
                     .rotationEffect(.degrees(Self.startAngleDegrees))
-                    .shadow(color: accent.opacity(0.28), radius: 3)
+                    .shadow(color: accent.opacity(0.42), radius: 4)
                     .animation(.spring(response: 0.45, dampingFraction: 0.82), value: clampedRatio)
             }
 
@@ -95,7 +95,7 @@ struct CaelestiaSurfaceCard<Content: View>: View {
                         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                             .fill(
                                 LinearGradient(
-                                    colors: [accent.opacity(0.08), .clear],
+                                    colors: [accent.opacity(0.05), .clear],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 )
@@ -104,7 +104,7 @@ struct CaelestiaSurfaceCard<Content: View>: View {
             }
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(CaelestiaPalette.onSurface.opacity(0.06), lineWidth: 0.5)
+                    .strokeBorder(CaelestiaPalette.onSurface.opacity(0.10), lineWidth: 0.75)
             )
     }
 }

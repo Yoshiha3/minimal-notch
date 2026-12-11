@@ -180,7 +180,7 @@ private struct AntigravityGroupCard: View {
                             .frame(maxWidth: .infinity)
                             .background(
                                 isHighlighted
-                                    ? accent.opacity(0.14)
+                                    ? accent.opacity(0.18)
                                     : CaelestiaPalette.surfaceContainerHigh,
                                 in: Capsule()
                             )
