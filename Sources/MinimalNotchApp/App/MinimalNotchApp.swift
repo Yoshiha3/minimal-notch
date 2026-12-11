@@ -21,11 +21,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         let systemMonitor = SystemMonitorWidget()
         let antigravityUsage = AntigravityUsageWidget()
+        let themeSwitcher = ThemeSwitcherWidget(
+            preferences: ThemeSwitcherPreferences.load(from: .standard),
+            onPreferencesChanged: { $0.save(to: .standard) }
+        )
 
         let widgets: [any NotchWidget] = [
             pomodoro,
             systemMonitor,
             antigravityUsage,
+            themeSwitcher,
         ]
 
         let tabs: [NotchTab] = [
@@ -34,7 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 title: "ポモドーロ",
                 iconName: "timer",
                 widgetIDs: [pomodoro.id],
-                expandedSize: CGSize(width: 340, height: 178)
+                expandedSize: CGSize(width: 376, height: 178)
             ),
             NotchTab(
                 id: "system-monitor",
@@ -49,6 +54,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 iconName: "sparkles",
                 widgetIDs: [antigravityUsage.id],
                 expandedSize: CGSize(width: 504, height: 224)
+            ),
+            NotchTab(
+                id: "theme-switcher",
+                title: "テーマ",
+                iconName: "paintpalette",
+                widgetIDs: [themeSwitcher.id],
+                expandedSize: CGSize(width: 504, height: 250)
             ),
         ]
 
