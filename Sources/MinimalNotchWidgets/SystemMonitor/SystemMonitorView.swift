@@ -137,7 +137,7 @@ private struct CaelestiaGaugeCard: View {
                     .frame(maxWidth: .infinity)
                     .background(
                         isHighlightedPill
-                            ? accent.opacity(0.14)
+                            ? accent.opacity(0.18)
                             : CaelestiaPalette.surfaceContainerHigh,
                         in: Capsule()
                     )
