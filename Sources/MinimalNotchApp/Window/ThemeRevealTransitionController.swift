@@ -217,7 +217,7 @@ private final class CircularRevealSession: ThemeTransitionSession {
 
             let startRadius: CGFloat = 0.5
             let endRadius = max(startRadius + 1, maxRadius + 4)
-            let timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
+            let timingFunction = CAMediaTimingFunction(controlPoints: 0.32, 0.0, 0.2, 1.0)
 
             CATransaction.begin()
             CATransaction.setCompletionBlock { [weak self] in

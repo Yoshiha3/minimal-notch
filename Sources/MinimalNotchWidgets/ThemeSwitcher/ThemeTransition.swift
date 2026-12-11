@@ -3,8 +3,8 @@ import Foundation
 
 /// ノッチ起点の円形リビールに関する純粋な幾何・タイミング計算。
 public enum ThemeRevealGeometry {
-    public static let baseRevealDuration: TimeInterval = 0.52
-    public static let maxRevealDuration: TimeInterval = 0.68
+    public static let baseRevealDuration: TimeInterval = 0.80
+    public static let maxRevealDuration: TimeInterval = 1.0
     public static let referenceMaxRadius: CGFloat = 1300
 
     /// 物理ノッチ矩形からグローバル座標系上のリビール起点（ノッチ中央）を算出する。
