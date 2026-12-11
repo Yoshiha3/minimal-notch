@@ -108,3 +108,29 @@ struct CaelestiaSurfaceCard<Content: View>: View {
             )
     }
 }
+
+struct CaelestiaStatusPill: View {
+    let text: String
+    let accent: Color
+    let isHighlighted: Bool
+    var fontSize: CGFloat = 9.5
+    var verticalPadding: CGFloat = 3
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: fontSize, weight: .medium, design: .rounded))
+            .monospacedDigit()
+            .foregroundStyle(isHighlighted ? accent : CaelestiaPalette.onSurfaceVariant)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .padding(.horizontal, 6)
+            .padding(.vertical, verticalPadding)
+            .frame(maxWidth: .infinity)
+            .background(
+                isHighlighted
+                    ? accent.opacity(0.18)
+                    : CaelestiaPalette.surfaceContainerHigh,
+                in: Capsule()
+            )
+    }
+}
