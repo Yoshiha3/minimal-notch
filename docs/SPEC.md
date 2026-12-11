@@ -124,8 +124,8 @@ macOS の物理ノッチ領域にマウスをホバーしたときだけ出現�
   - **VS Code**: `~/Library/Application Support/Code/User/settings.json` のコメントや書式（JSONC）を壊さずに `"workbench.colorTheme"` を更新する。手動切替が OS 外観設定で上書きされないよう `"window.autoDetectColorScheme": true` の場合は `false` へ変更し、対応する `preferredDarkColorTheme` / `preferredLightColorTheme` も存在すれば同期する。
   - **Neovim（LazyVim 対応）**: `~/.config/nvim/lua/plugins/colorscheme.lua` の `colorscheme = "..."` をコメントや書式を保ったまま書き換える。さらに `$TMPDIR/nvim.<user>` 配下の稼働中 Neovim ソケット（生存 PID のみ）を検出し、`nvim --server <socket> --remote-expr` で `background` と `colorscheme` をリアルタイム反映する。
   - **OS外観追従（macOS）**: 有効時は選択されたテーマのライト / ダーク分類に応じて AppleScript（`System Events` の `appearance preferences`）経由で macOS のライト・ダークモードも連動切替する。
-- **minimal-notch 自身の UI 連動**:
-  - 物理ノッチとの一体感を保つため展開パネル外枠の背景は黒のまま固定し、ウィジェット内部のカード背景・ゲージ・アクセント配色のみ選択テーマのパレット（`NotchAppearanceStore`）へ即時連動させる。ライトテーマ選択時も黒背景上の文字・コントロールは視認性を維持する。
+- **minimal-notch 自身の見た目**:
+  - ノッチ UI 自身の背景・ウィジェット配色は既存の固定パレット（Caelestia ダーク）のまま変更せず、テーマカード内のみ各プリセットのプレビュー配色で表示する。
 - **タブサイズ**: `504 × 250` で展開する（システムモニタ・Antigravity タブと同幅で滑らかに遷移）。
 - **コンパクト表示**: ノッチ右側へのコンパクト表示は行わない（`nil` を返す）。
 
@@ -158,7 +158,7 @@ macOS の物理ノッチ領域にマウスをホバーしたときだけ出現�
   - **VS Code**: `~/Library/Application Support/Code/User/settings.json` のコメントや書式（JSONC）を壊さずに `"workbench.colorTheme"` を更新する。手動切替が OS 外観設定で上書きされないよう `"window.autoDetectColorScheme": true` の場合は `false` へ変更し、対応する `preferredDarkColorTheme` / `preferredLightColorTheme` も存在すれば同期する。
   - **Neovim（LazyVim 対応）**: `~/.config/nvim/lua/plugins/colorscheme.lua` の `colorscheme = "..."` をコメントや書式を保ったまま書き換える。さらに `$TMPDIR/nvim.<user>` 配下の稼働中 Neovim ソケット（生存 PID のみ）を検出し、`nvim --server <socket> --remote-expr` で `background` と `colorscheme` をリアルタイム反映する。
   - **OS外観追従（macOS）**: 有効時は選択されたテーマのライト / ダーク分類に応じて AppleScript（`System Events` の `appearance preferences`）経由で macOS のライト・ダークモードも連動切替する。
-- **minimal-notch 自身の UI 連動**:
-  - 物理ノッチとの一体感を保つため展開パネル外枠の背景は黒のまま固定し、ウィジェット内部のカード背景・ゲージ・アクセント配色のみ選択テーマのパレット（`NotchAppearanceStore`）へ即時連動させる。ライトテーマ選択時も黒背景上の文字・コントロールは視認性を維持する。
+- **minimal-notch 自身の見た目**:
+  - ノッチ UI 自身の背景・ウィジェット配色は既存の固定パレット（Caelestia ダーク）のまま変更せず、テーマカード内のみ各プリセットのプレビュー配色で表示する。
 - **タブサイズ**: `504 × 250` で展開する（システムモニタ・Antigravity タブと同幅で滑らかに遷移）。
 - **コンパクト表示**: ノッチ右側へのコンパクト表示は行わない（`nil` を返す）。

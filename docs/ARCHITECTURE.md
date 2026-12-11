@@ -99,7 +99,6 @@ ThemeSwitcherWidget (NotchWidget)
  ├─ ThemeSwitcherView (SwiftUI)                                // アプリ対象・OS外観追従トグル＋Catppuccin/Rosé Pineカードグリッド
  └─ ThemeSwitcherStore (@Observable / 選択状態・対象トグル管理)
      └─ selectTheme(_:)
-         ├─ NotchAppearanceStore.shared.palette 更新           // ノッチ内ウィジェットの配色を即時連動（背景黒は固定）
          ├─ ThemeTargetApplying (MacOSThemeTargetApplier)      // [OS境界] Ghostty / VS Code / Neovim / macOS外観 へ非同期適用
          │   └─ ThemeConfigEngine                              // [純粋関数] Ghostty/JSONC/Lua安全置換・ソケットPID解析・AppleScript生成
          └─ onPreferencesChanged -> ThemeSwitcherPreferences.save(to: .standard)
