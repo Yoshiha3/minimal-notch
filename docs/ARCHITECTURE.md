@@ -30,7 +30,8 @@ MinimalNotchEntry (@main)
      ├─ PomodoroWidget(config:onConfigChanged:)                // UserDefaults連携で設定復元・保存
      ├─ SystemMonitorWidget()                                  // システムモニタウィジェット生成
      ├─ AntigravityUsageWidget()                               // Antigravityクォータウィジェット生成
-     ├─ [NotchTab] 定義（ポモドーロ / システム / Antigravity） // タブ別の展開サイズ
+     ├─ ThemeSwitcherWidget(preferences:onPreferencesChanged:) // テーマ切替ウィジェット生成・前回テーマ復元
+     ├─ [NotchTab] 定義（ポモドーロ / システム / Antigravity / テーマ） // タブ別の展開サイズ
      └─ NotchCoordinator.start()                               // 全体オーケストレーション
          ├─ bindWidgets()                                      // ウィジェットのコンパクト更新・通知を購読
          ├─ refreshScreenLayout()
@@ -91,6 +92,20 @@ AntigravityUsageWidget (NotchWidget)
      └─ snapshot / isRefreshing / lastUpdatedAt / errorMessage / now
 ```
 
+### テーマ切り替えウィジェット内部の処理ツリー
+
+```text
+ThemeSwitcherWidget (NotchWidget)
+ ├─ ThemeSwitcherView (SwiftUI)                                // 対象アプリトグル＋Catppuccin/Rosé Pineカードグリッド
+ └─ ThemeSwitcherStore (@Observable / 選択状態・対象トグル・ステータス管理)
+     ├─ selectTheme(_:)
+     │   ├─ NotchAppearanceStore.shared.palette 更新           // ノッチ内ウィジェットの配色を即時連動（背景黒は固定）
+     │   ├─ ThemeTargetApplying (MacOSThemeTargetApplier)      // [OS境界] Ghostty / VS Code / Chrome へ非同期適用
+     │   │   └─ ThemeConfigEngine                              // [純粋関数] Ghostty設定・JSONC安全置換・ステータス整形
+     │   └─ onPreferencesChanged -> ThemeSwitcherPreferences.save(to: .standard)
+     └─ resetChromePolicy() -> MacOSThemeTargetApplier.resetChromeThemePolicy()
+```
+
 ## 3. 純粋ロジックと副作用の境界
 
 テスト容易性を高めるため、以下のように責務を明確に分ける。
@@ -101,6 +116,7 @@ AntigravityUsageWidget (NotchWidget)
   - `PomodoroEngine` / `PomodoroConfig`: `(タイマー状態, アクション/経過秒) -> (次状態, 完了イベント?)` の計算、時間調整・範囲クランプ・バリデーション、`MM:SS` フォーマット、コンパクト表示・通知データ生成
   - `SystemMonitorEngine`: CPU ティック差分・メモリページ使用量・GPU 使用率・バッテリー残量/状態/残時間フォーマット・履歴バッファ・負荷レベル判定
   - `AntigravityUsageEngine`: `agy usage --json` の JSON 解析・バケット並び替え・CLI パス解決・リセットカウントダウン整形・残量重要度判定
+  - `ThemeConfigEngine` / `ThemePreset`: Ghostty 設定の `theme = ...` 置換、VS Code JSONC のコメント・書式を保持したキー更新、適用結果サマリー生成
 - **副作用・OS境界（App層／プロトコル背後へ隔離）**:
   - `ScreenDetector`: `NSScreen` からのディスプレイ情報取得
   - `NotchPanel` / `NotchWindowController`: `NSPanel` の生成・レベル設定・表示切替・最大サイズ固定枠管理・余白クリック透過
@@ -108,6 +124,7 @@ AntigravityUsageWidget (NotchWidget)
   - `PomodoroStore` / `PomodoroConfig.load/save`: 1秒周期の `Task.sleep` によるタイマー駆動、`UserDefaults` への設定永続化
   - `MacOSSystemMetricsProvider` / `SystemMonitorStore`: Mach / IOKit / IOKit.ps 読み取りと 1.5 秒周期サンプリング
   - `CLIAGYUsageProvider` / `AntigravityUsageStore`: `agy usage --json` 非同期実行（タイムアウト・キャンセル制御）と 5 分周期更新
+  - `MacOSThemeTargetApplier` / `ThemeSwitcherStore`: 設定ファイル読み書き・`pkill -USR2`・`defaults write/delete`・`UserDefaults` 永続化
   - `SystemSoundPlayer`: `NSSound` による効果音再生
 
 ## 4. ディレクトリ構成
@@ -145,12 +162,19 @@ minimal-notch/
 │   │   │   ├── PomodoroStore.swift
 │   │   │   ├── PomodoroView.swift
 │   │   │   └── PomodoroWidget.swift
-│   │   └── SystemMonitor/
-│   │       ├── SystemMetricsProvider.swift
-│   │       ├── SystemMonitorEngine.swift
-│   │       ├── SystemMonitorStore.swift
-│   │       ├── SystemMonitorView.swift
-│   │       └── SystemMonitorWidget.swift
+│   │   ├── SystemMonitor/
+│   │   │   ├── SystemMetricsProvider.swift
+│   │   │   ├── SystemMonitorEngine.swift
+│   │   │   ├── SystemMonitorStore.swift
+│   │   │   ├── SystemMonitorView.swift
+│   │   │   └── SystemMonitorWidget.swift
+│   │   └── ThemeSwitcher/
+│   │       ├── ThemeConfigEngine.swift
+│   │       ├── ThemePreset.swift
+│   │       ├── ThemeSwitcherStore.swift
+│   │       ├── ThemeSwitcherView.swift
+│   │       ├── ThemeSwitcherWidget.swift
+│   │       └── ThemeTargetApplier.swift
 │   └── MinimalNotchApp/
 │       ├── App/
 │       │   ├── MinimalNotchApp.swift
@@ -170,7 +194,8 @@ minimal-notch/
     └── MinimalNotchWidgetsTests/
         ├── AntigravityUsageTests.swift
         ├── PomodoroEngineTests.swift
-        └── SystemMonitorEngineTests.swift
+        ├── SystemMonitorEngineTests.swift
+        └── ThemeSwitcherTests.swift
 ```
 
 ## 5. マルチタブ構成と拡張ポイント
