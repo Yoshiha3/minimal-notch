@@ -218,31 +218,18 @@ struct ThemeSwitcherTests {
         #expect(resolved == "/opt/homebrew/bin/nvim")
     }
 
-    // MARK: - Status Summary
+    // MARK: - macOS Appearance
 
-    @Test("適用レポートのサマリーを優先度に応じて整形する")
-    func summarizesApplyReportsBySeverity() {
-        let success = ThemeConfigEngine.summarizeApplyReports(
-            [
-                ThemeTargetReport(target: .ghostty, outcome: .applied),
-                ThemeTargetReport(target: .vscode, outcome: .applied),
-                ThemeTargetReport(target: .neovim, outcome: .applied),
-            ],
-            presetName: "Catppuccin Mocha"
+    @Test("テーマのライト・ダークに応じて macOS 外観切替 AppleScript を生成する")
+    func buildsMacOSAppearanceAppleScript() {
+        #expect(
+            ThemeConfigEngine.macOSAppearanceScript(for: .dark)
+                == "tell application \"System Events\" to tell appearance preferences to set dark mode to true"
         )
-        #expect(success == ThemeStatusSummary(text: "Catppuccin Mocha → Ghostty・VS Code・Neovim", level: .success))
-
-        let warning = ThemeConfigEngine.summarizeApplyReports(
-            [
-                ThemeTargetReport(target: .ghostty, outcome: .applied),
-                ThemeTargetReport(target: .neovim, outcome: .appliedWithWarning("Neovim: rose-pine 未導入")),
-            ],
-            presetName: "Rosé Pine"
+        #expect(
+            ThemeConfigEngine.macOSAppearanceScript(for: .light)
+                == "tell application \"System Events\" to tell appearance preferences to set dark mode to false"
         )
-        #expect(warning == ThemeStatusSummary(text: "Neovim: rose-pine 未導入", level: .warning))
-
-        let notchOnly = ThemeConfigEngine.summarizeApplyReports([], presetName: "Rosé Pine Dawn")
-        #expect(notchOnly == ThemeStatusSummary(text: "Rosé Pine Dawn（ノッチのみ更新）", level: .success))
     }
 
     // MARK: - Applier Integration (Isolated Temp Dir)
@@ -305,13 +292,14 @@ struct ThemeSwitcherTests {
 
         let reports = await applier.apply(
             preset: .catppuccinLatte,
-            targets: [.ghostty, .vscode, .neovim]
+            targets: [.ghostty, .vscode, .neovim, .macOSAppearance]
         )
 
         #expect(reports == [
             ThemeTargetReport(target: .ghostty, outcome: .applied),
             ThemeTargetReport(target: .vscode, outcome: .applied),
             ThemeTargetReport(target: .neovim, outcome: .applied),
+            ThemeTargetReport(target: .macOSAppearance, outcome: .applied),
         ])
 
         #expect(try String(contentsOf: ghosttyConfig, encoding: .utf8) == "theme = Catppuccin Latte\n")
@@ -331,6 +319,13 @@ struct ThemeSwitcherTests {
                 "execute('set background=light | silent! colorscheme catppuccin-latte')",
             ]
         })
+        #expect(calls.contains {
+            $0.0 == "/usr/bin/osascript" &&
+            $0.1 == [
+                "-e",
+                "tell application \"System Events\" to tell appearance preferences to set dark mode to false",
+            ]
+        })
         // 死んだ PID のソケットには送らない
         #expect(!calls.contains { $0.1.contains(resolvedStaleSocketPath) })
 
@@ -346,12 +341,13 @@ struct ThemeSwitcherTests {
 
     @Test("ThemeSwitcherStore でテーマ選択するとパレット即時更新・設定永続化・非同期適用が動く")
     @MainActor
-    func storeUpdatesAppearanceAndPersistsPreferences() async throws {
+    func storeUpdatesAppearanceAndPersistsPreferences() async {
         let appearanceStore = NotchAppearanceStore()
         let mockApplier = MockThemeApplier(reports: [
             ThemeTargetReport(target: .ghostty, outcome: .applied),
             ThemeTargetReport(target: .vscode, outcome: .applied),
             ThemeTargetReport(target: .neovim, outcome: .applied),
+            ThemeTargetReport(target: .macOSAppearance, outcome: .applied),
         ])
         var savedPreferences: ThemeSwitcherPreferences?
 
@@ -363,23 +359,24 @@ struct ThemeSwitcherTests {
         )
 
         #expect(store.enabledTargets == [.ghostty, .vscode, .neovim])
-        store.selectTheme(.rosePineMoon)
+
+        store.toggleTarget(.macOSAppearance)
+        #expect(store.enabledTargets.contains(.macOSAppearance))
+
+        let task = store.selectTheme(.rosePineMoon)
 
         #expect(store.selectedThemeID == ThemePreset.rosePineMoon.id)
         #expect(appearanceStore.palette == ThemePreset.rosePineMoon.notchPalette)
         #expect(savedPreferences == ThemeSwitcherPreferences(
             selectedThemeID: ThemePreset.rosePineMoon.id,
-            enabledTargets: [.ghostty, .vscode, .neovim]
+            enabledTargets: [.ghostty, .vscode, .neovim, .macOSAppearance]
         ))
 
-        for _ in 0..<20 where store.isApplying {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        await task.value
 
-        #expect(store.isApplying == false)
-        #expect(store.statusSummary == ThemeStatusSummary(
-            text: "Rosé Pine Moon → Ghostty・VS Code・Neovim",
-            level: .success
-        ))
+        let applied = await mockApplier.appliedCalls
+        #expect(applied.count == 1)
+        #expect(applied.first?.0 == .rosePineMoon)
+        #expect(applied.first?.1 == [.ghostty, .vscode, .neovim, .macOSAppearance])
     }
 }

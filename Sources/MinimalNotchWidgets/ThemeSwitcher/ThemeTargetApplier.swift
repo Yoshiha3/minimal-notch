@@ -53,6 +53,8 @@ public final class MacOSThemeTargetApplier: ThemeTargetApplying {
                 outcome = applyVSCode(preset: preset)
             case .neovim:
                 outcome = await applyNeovim(preset: preset)
+            case .macOSAppearance:
+                outcome = await applyMacOSAppearance(preset: preset)
             }
             reports.append(ThemeTargetReport(target: target, outcome: outcome))
         }
@@ -252,6 +254,18 @@ public final class MacOSThemeTargetApplier: ThemeTargetApplying {
         dirs.append(URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("nvim.\(user)"))
         dirs.append(URL(fileURLWithPath: "/tmp/nvim.\(user)"))
         return dirs
+    }
+
+    // MARK: - macOS 外観（ライト / ダーク追従）
+
+    private func applyMacOSAppearance(preset: ThemePreset) async -> ThemeTargetOutcome {
+        let script = ThemeConfigEngine.macOSAppearanceScript(for: preset.appearance)
+        do {
+            let result = try await runProcess("/usr/bin/osascript", ["-e", script])
+            return result.terminationStatus == 0 ? .applied : .failed("OS外観切替失敗")
+        } catch {
+            return .failed("OS外観切替エラー")
+        }
     }
 
     // MARK: - Process Helpers

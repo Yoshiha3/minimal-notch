@@ -520,49 +520,11 @@ public enum ThemeConfigEngine {
         return candidates.first(where: fileExists)
     }
 
-    // MARK: - ステータス整形
+    // MARK: - macOS 外観（ライト / ダーク追従）
 
-    public static func summarizeApplyReports(
-        _ reports: [ThemeTargetReport],
-        presetName: String
-    ) -> ThemeStatusSummary {
-        if reports.isEmpty {
-            return ThemeStatusSummary(
-                text: "\(presetName)（ノッチのみ更新）",
-                level: .success
-            )
-        }
-
-        var appliedNames: [String] = []
-        var warnings: [String] = []
-        var failures: [String] = []
-
-        for report in reports {
-            switch report.outcome {
-            case .applied:
-                appliedNames.append(report.target.displayName)
-            case .appliedWithWarning(let message):
-                appliedNames.append(report.target.displayName)
-                warnings.append(message)
-            case .skipped(let reason):
-                warnings.append("\(report.target.displayName): \(reason)")
-            case .failed(let reason):
-                failures.append("\(report.target.displayName): \(reason)")
-            }
-        }
-
-        if let firstFailure = failures.first {
-            return ThemeStatusSummary(text: firstFailure, level: .error)
-        }
-
-        if let firstWarning = warnings.first {
-            return ThemeStatusSummary(text: firstWarning, level: .warning)
-        }
-
-        let targetList = appliedNames.joined(separator: "・")
-        return ThemeStatusSummary(
-            text: "\(presetName) → \(targetList)",
-            level: .success
-        )
+    /// macOS のシステム外観（ライト / ダーク）を切り替える AppleScript を生成する。
+    public static func macOSAppearanceScript(for appearance: ThemeAppearance) -> String {
+        let isDark = appearance == .dark ? "true" : "false"
+        return "tell application \"System Events\" to tell appearance preferences to set dark mode to \(isDark)"
     }
 }

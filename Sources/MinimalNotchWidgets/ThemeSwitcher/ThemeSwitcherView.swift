@@ -1,6 +1,8 @@
 import SwiftUI
 
 public struct ThemeSwitcherView: View {
+    private static let appTargets: [ThemeTarget] = [.ghostty, .vscode, .neovim]
+
     private let store: ThemeSwitcherStore
 
     public init(store: ThemeSwitcherStore) {
@@ -24,19 +26,33 @@ public struct ThemeSwitcherView: View {
     private var headerBar: some View {
         HStack(spacing: 6) {
             HStack(spacing: 4) {
-                ForEach(ThemeTarget.allCases) { target in
-                    targetToggleChip(for: target)
+                ForEach(Self.appTargets) { target in
+                    targetToggleChip(
+                        for: target,
+                        label: target.displayName,
+                        help: "\(target.displayName) へのテーマ適用を切り替え"
+                    )
                 }
             }
 
-            Spacer(minLength: 4)
+            Spacer(minLength: 6)
 
-            statusLabel
+            targetToggleChip(
+                for: .macOSAppearance,
+                label: "OS外観追従",
+                leadingIconName: ThemeTarget.macOSAppearance.iconName,
+                help: "選択テーマのライト / ダークに合わせて macOS の外観モードも切り替える"
+            )
         }
         .frame(height: 20)
     }
 
-    private func targetToggleChip(for target: ThemeTarget) -> some View {
+    private func targetToggleChip(
+        for target: ThemeTarget,
+        label: String,
+        leadingIconName: String? = nil,
+        help: String
+    ) -> some View {
         let isEnabled = store.enabledTargets.contains(target)
         let accentColor = CaelestiaPalette.primary
         let foregroundColor = isEnabled
@@ -46,10 +62,19 @@ public struct ThemeSwitcherView: View {
             store.toggleTarget(target)
         } label: {
             HStack(spacing: 3.5) {
-                Image(systemName: isEnabled ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 9, weight: .semibold))
-                Text(target.displayName)
+                if let leadingIconName {
+                    Image(systemName: leadingIconName)
+                        .font(.system(size: 9, weight: .semibold))
+                } else {
+                    Image(systemName: isEnabled ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 9, weight: .semibold))
+                }
+                Text(label)
                     .font(.system(size: 9.5, weight: isEnabled ? .semibold : .medium, design: .rounded))
+                if leadingIconName != nil {
+                    Image(systemName: isEnabled ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 8.5, weight: .semibold))
+                }
             }
             .foregroundStyle(foregroundColor)
             .padding(.horizontal, 7)
@@ -67,48 +92,7 @@ public struct ThemeSwitcherView: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .help("\(target.displayName) へのテーマ適用を切り替え")
-    }
-
-    @ViewBuilder
-    private var statusLabel: some View {
-        if store.isApplying {
-            HStack(spacing: 4) {
-                ProgressView()
-                    .controlSize(.mini)
-                    .scaleEffect(0.6)
-                    .frame(width: 11, height: 11)
-                Text("適用中...")
-                    .font(.system(size: 9.5, weight: .medium, design: .rounded))
-                    .foregroundStyle(CaelestiaPalette.onNotchVariant)
-            }
-        } else if let summary = store.statusSummary {
-            HStack(spacing: 4) {
-                Circle()
-                    .fill(statusColor(for: summary.level))
-                    .frame(width: 5, height: 5)
-                Text(summary.text)
-                    .font(.system(size: 9.5, weight: .medium, design: .rounded))
-                    .foregroundStyle(
-                        summary.level == .success
-                            ? CaelestiaPalette.onNotchVariant
-                            : statusColor(for: summary.level)
-                    )
-                    .lineLimit(1)
-            }
-        } else {
-            Text("クリックで一括切替")
-                .font(.system(size: 9.5, weight: .medium, design: .rounded))
-                .foregroundStyle(CaelestiaPalette.onNotchVariant.opacity(0.8))
-        }
-    }
-
-    private func statusColor(for level: ThemeStatusSummary.Level) -> Color {
-        switch level {
-        case .success: CaelestiaPalette.battery
-        case .warning: CaelestiaPalette.warning
-        case .error: CaelestiaPalette.error
-        }
+        .help(help)
     }
 
     private func familyRow(family: ThemeFamily) -> some View {

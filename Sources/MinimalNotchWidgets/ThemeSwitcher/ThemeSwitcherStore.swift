@@ -50,8 +50,6 @@ public struct ThemeSwitcherPreferences: Sendable, Equatable {
 public final class ThemeSwitcherStore {
     public private(set) var selectedThemeID: String?
     public private(set) var enabledTargets: Set<ThemeTarget>
-    public private(set) var isApplying: Bool = false
-    public private(set) var statusSummary: ThemeStatusSummary?
 
     private let applier: any ThemeTargetApplying
     private let appearanceStore: NotchAppearanceStore
@@ -75,26 +73,20 @@ public final class ThemeSwitcherStore {
         }
     }
 
-    public func selectTheme(_ preset: ThemePreset) {
+    @discardableResult
+    public func selectTheme(_ preset: ThemePreset) -> Task<Void, Never> {
         selectedThemeID = preset.id
         appearanceStore.palette = preset.notchPalette
         persistPreferences()
 
         let targets = enabledTargets
         applyTask?.cancel()
-        isApplying = true
 
-        applyTask = Task { [weak self] in
-            guard let self else { return }
-            let reports = await self.applier.apply(preset: preset, targets: targets)
-            guard !Task.isCancelled else { return }
-
-            self.statusSummary = ThemeConfigEngine.summarizeApplyReports(
-                reports,
-                presetName: preset.displayName
-            )
-            self.isApplying = false
+        let task = Task { [applier] in
+            _ = await applier.apply(preset: preset, targets: targets)
         }
+        applyTask = task
+        return task
     }
 
     public func toggleTarget(_ target: ThemeTarget) {

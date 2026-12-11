@@ -37,6 +37,7 @@ public enum ThemeTarget: String, CaseIterable, Sendable, Equatable, Hashable, Id
     case ghostty
     case vscode
     case neovim
+    case macOSAppearance = "macos_appearance"
 
     public var id: String { rawValue }
 
@@ -45,6 +46,7 @@ public enum ThemeTarget: String, CaseIterable, Sendable, Equatable, Hashable, Id
         case .ghostty: "Ghostty"
         case .vscode: "VS Code"
         case .neovim: "Neovim"
+        case .macOSAppearance: "OS外観"
         }
     }
 
@@ -53,6 +55,7 @@ public enum ThemeTarget: String, CaseIterable, Sendable, Equatable, Hashable, Id
         case .ghostty: "terminal"
         case .vscode: "chevron.left.forwardslash.chevron.right"
         case .neovim: "doc.text"
+        case .macOSAppearance: "circle.lefthalf.filled"
         }
     }
 }
@@ -384,21 +387,5 @@ public struct ThemeTargetReport: Sendable, Equatable {
     public init(target: ThemeTarget, outcome: ThemeTargetOutcome) {
         self.target = target
         self.outcome = outcome
-    }
-}
-
-public struct ThemeStatusSummary: Sendable, Equatable {
-    public enum Level: Sendable, Equatable {
-        case success
-        case warning
-        case error
-    }
-
-    public let text: String
-    public let level: Level
-
-    public init(text: String, level: Level) {
-        self.text = text
-        self.level = level
     }
 }
