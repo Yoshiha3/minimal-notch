@@ -1,24 +1,17 @@
 import Darwin
 import Foundation
+import os
 
 public protocol ThemeTargetApplying: Sendable {
-    func apply(preset: ThemePreset, targets: Set<ThemeTarget>) async -> [ThemeTargetReport]
+    func apply(preset: ThemePreset, targets: Set<ThemeTarget>) async
 }
 
-public struct ProcessExecutionResult: Sendable, Equatable {
-    public let terminationStatus: Int32
-    public let stderr: String
-
-    public init(terminationStatus: Int32, stderr: String = "") {
-        self.terminationStatus = terminationStatus
-        self.stderr = stderr
-    }
-}
-
-public typealias ProcessRunner = @Sendable (_ executablePath: String, _ arguments: [String]) async throws -> ProcessExecutionResult
+public typealias ProcessRunner = @Sendable (_ executablePath: String, _ arguments: [String]) async throws -> Void
 public typealias ProcessAliveChecker = @Sendable (_ pid: Int32) -> Bool
 
 public final class MacOSThemeTargetApplier: ThemeTargetApplying {
+    private static let defaultProcessTimeout: Duration = .seconds(3)
+
     private let homeDirectory: URL
     private let socketSearchDirectories: [URL]
     private let environment: [String: String]
@@ -42,45 +35,46 @@ public final class MacOSThemeTargetApplier: ThemeTargetApplying {
         self.isExecutableFile = isExecutableFile
     }
 
-    public func apply(preset: ThemePreset, targets: Set<ThemeTarget>) async -> [ThemeTargetReport] {
-        var reports: [ThemeTargetReport] = []
-        for target in ThemeTarget.allCases where targets.contains(target) {
-            let outcome: ThemeTargetOutcome
-            switch target {
-            case .ghostty:
-                outcome = await applyGhostty(preset: preset)
-            case .vscode:
-                outcome = applyVSCode(preset: preset)
-            case .neovim:
-                outcome = await applyNeovim(preset: preset)
-            case .macOSAppearance:
-                outcome = await applyMacOSAppearance(preset: preset)
+    public func apply(preset: ThemePreset, targets: Set<ThemeTarget>) async {
+        await withTaskGroup(of: Void.self) { group in
+            for target in ThemeTarget.allCases where targets.contains(target) {
+                group.addTask {
+                    guard !Task.isCancelled else { return }
+                    switch target {
+                    case .ghostty:
+                        await self.applyGhostty(preset: preset)
+                    case .vscode:
+                        self.applyVSCode(preset: preset)
+                    case .neovim:
+                        await self.applyNeovim(preset: preset)
+                    case .macOSAppearance:
+                        await self.applyMacOSAppearance(preset: preset)
+                    }
+                }
             }
-            reports.append(ThemeTargetReport(target: target, outcome: outcome))
         }
-        return reports
     }
 
     // MARK: - Ghostty
 
-    private func applyGhostty(preset: ThemePreset) async -> ThemeTargetOutcome {
+    private func applyGhostty(preset: ThemePreset) async {
         let configURL = resolveGhosttyConfigURL()
-        do {
-            let fileManager = FileManager.default
-            try fileManager.createDirectory(
-                at: configURL.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-            let existing = (try? String(contentsOf: configURL, encoding: .utf8)) ?? ""
-            let updated = ThemeConfigEngine.updateGhosttyConfig(existing, themeName: preset.ghosttyThemeName)
-            try updated.write(to: configURL, atomically: true, encoding: .utf8)
-
-            // 起動中 Ghostty へ設定リロードシグナルを送る（未起動なら非ゼロになるが無視）
-            _ = try? await runProcess("/usr/bin/pkill", ["-USR2", "-x", "ghostty"])
-            return .applied
-        } catch {
-            return .failed("設定書込失敗")
+        let fileManager = FileManager.default
+        guard (try? fileManager.createDirectory(
+            at: configURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )) != nil else {
+            return
         }
+
+        let existing = (try? String(contentsOf: configURL, encoding: .utf8)) ?? ""
+        let updated = ThemeConfigEngine.updateGhosttyConfig(existing, themeName: preset.ghosttyThemeName)
+        guard (try? updated.write(to: configURL, atomically: true, encoding: .utf8)) != nil else {
+            return
+        }
+
+        guard !Task.isCancelled else { return }
+        _ = try? await runProcess("/usr/bin/pkill", ["-USR2", "-x", "ghostty"])
     }
 
     private func resolveGhosttyConfigURL() -> URL {
@@ -103,79 +97,46 @@ public final class MacOSThemeTargetApplier: ThemeTargetApplying {
 
     // MARK: - VS Code
 
-    private func applyVSCode(preset: ThemePreset) -> ThemeTargetOutcome {
+    private func applyVSCode(preset: ThemePreset) {
         let settingsURL = homeDirectory.appendingPathComponent("Library/Application Support/Code/User/settings.json")
-        let fileManager = FileManager.default
-        let parentDir = settingsURL.deletingLastPathComponent()
-
-        guard fileManager.fileExists(atPath: parentDir.path) else {
-            return .skipped("未導入")
+        guard FileManager.default.fileExists(atPath: settingsURL.deletingLastPathComponent().path) else {
+            return
         }
 
-        do {
-            let existing = (try? String(contentsOf: settingsURL, encoding: .utf8)) ?? ""
-            let updated = ThemeConfigEngine.updateVSCodeSettings(
-                existing,
-                themeName: preset.vscodeThemeName,
-                appearance: preset.appearance
-            )
-            try updated.write(to: settingsURL, atomically: true, encoding: .utf8)
-
-            if !hasVSCodeExtension(idPrefix: preset.vscodeExtensionID) {
-                return .appliedWithWarning("VS Code: \(preset.vscodeExtensionID) 未導入")
-            }
-            return .applied
-        } catch {
-            return .failed("設定書込失敗")
-        }
-    }
-
-    private func hasVSCodeExtension(idPrefix: String) -> Bool {
-        let extensionsDir = homeDirectory.appendingPathComponent(".vscode/extensions")
-        guard let entries = try? FileManager.default.contentsOfDirectory(atPath: extensionsDir.path) else {
-            return false
-        }
-        let needle = idPrefix.lowercased()
-        return entries.contains { $0.lowercased().hasPrefix(needle) }
+        let existing = (try? String(contentsOf: settingsURL, encoding: .utf8)) ?? ""
+        let updated = ThemeConfigEngine.updateVSCodeSettings(
+            existing,
+            themeName: preset.vscodeThemeName,
+            appearance: preset.appearance
+        )
+        try? updated.write(to: settingsURL, atomically: true, encoding: .utf8)
     }
 
     // MARK: - Neovim (LazyVim + 起動中インスタンスへライブ反映)
 
-    private func applyNeovim(preset: ThemePreset) async -> ThemeTargetOutcome {
+    private func applyNeovim(preset: ThemePreset) async {
         let fileManager = FileManager.default
-        let nvimConfigDir = homeDirectory.appendingPathComponent(".config/nvim")
-        guard fileManager.fileExists(atPath: nvimConfigDir.path) else {
-            return .skipped("未導入")
-        }
-
-        let pluginsDir = nvimConfigDir.appendingPathComponent("lua/plugins")
-        let colorschemeFile = pluginsDir.appendingPathComponent("colorscheme.lua")
-
+        let pluginsDir = homeDirectory.appendingPathComponent(".config/nvim/lua/plugins")
         guard fileManager.fileExists(atPath: pluginsDir.path) else {
-            return .skipped("lua/plugins なし")
+            return
         }
 
-        do {
-            let existing = (try? String(contentsOf: colorschemeFile, encoding: .utf8)) ?? ""
-            guard let updated = ThemeConfigEngine.updateNeovimColorscheme(
-                existing,
-                colorschemeName: preset.neovimColorscheme,
-                appearance: preset.appearance
-            ) else {
-                return .skipped("colorscheme未定義")
-            }
-            try updated.write(to: colorschemeFile, atomically: true, encoding: .utf8)
-
-            // 起動中の全 Neovim インスタンスへ RPC 経由でリアルタイム反映する
-            await reloadRunningNeovimInstances(preset: preset)
-
-            if !hasNeovimPlugin(name: preset.neovimPluginName) {
-                return .appliedWithWarning("Neovim: \(preset.neovimPluginName) 未導入")
-            }
-            return .applied
-        } catch {
-            return .failed("設定書込失敗")
+        let colorschemeFile = pluginsDir.appendingPathComponent("colorscheme.lua")
+        let existing = (try? String(contentsOf: colorschemeFile, encoding: .utf8)) ?? ""
+        guard let updated = ThemeConfigEngine.updateNeovimColorscheme(
+            existing,
+            colorschemeName: preset.neovimColorscheme,
+            appearance: preset.appearance
+        ) else {
+            return
         }
+
+        guard (try? updated.write(to: colorschemeFile, atomically: true, encoding: .utf8)) != nil else {
+            return
+        }
+
+        guard !Task.isCancelled else { return }
+        await reloadRunningNeovimInstances(preset: preset)
     }
 
     private func reloadRunningNeovimInstances(preset: ThemePreset) async {
@@ -191,11 +152,16 @@ public final class MacOSThemeTargetApplier: ThemeTargetApplying {
             appearance: preset.appearance
         )
         let sockets = discoverActiveNeovimSockets()
-        for socketPath in sockets {
-            _ = try? await runProcess(
-                nvimPath,
-                ["--server", socketPath, "--remote-expr", expression]
-            )
+        await withTaskGroup(of: Void.self) { group in
+            for socketPath in sockets {
+                group.addTask {
+                    guard !Task.isCancelled else { return }
+                    _ = try? await self.runProcess(
+                        nvimPath,
+                        ["--server", socketPath, "--remote-expr", expression]
+                    )
+                }
+            }
         }
     }
 
@@ -229,23 +195,6 @@ public final class MacOSThemeTargetApplier: ThemeTargetApplying {
         return sockets.sorted()
     }
 
-    private func hasNeovimPlugin(name: String) -> Bool {
-        let fileManager = FileManager.default
-        let lazyDir = homeDirectory.appendingPathComponent(".local/share/nvim/lazy")
-        if let entries = try? fileManager.contentsOfDirectory(atPath: lazyDir.path) {
-            let needle = name.lowercased()
-            if entries.contains(where: { $0.lowercased().contains(needle) }) {
-                return true
-            }
-        }
-
-        let lockFile = homeDirectory.appendingPathComponent(".config/nvim/lazy-lock.json")
-        if let content = try? String(contentsOf: lockFile, encoding: .utf8) {
-            return content.lowercased().contains("\"\(name.lowercased())")
-        }
-        return false
-    }
-
     private static func defaultNeovimSocketDirectories(environment: [String: String]) -> [URL] {
         let user = NSUserName()
         var dirs: [URL] = []
@@ -259,14 +208,9 @@ public final class MacOSThemeTargetApplier: ThemeTargetApplying {
 
     // MARK: - macOS 外観（ライト / ダーク追従）
 
-    private func applyMacOSAppearance(preset: ThemePreset) async -> ThemeTargetOutcome {
+    private func applyMacOSAppearance(preset: ThemePreset) async {
         let script = ThemeConfigEngine.macOSAppearanceScript(for: preset.appearance)
-        do {
-            let result = try await runProcess("/usr/bin/osascript", ["-e", script])
-            return result.terminationStatus == 0 ? .applied : .failed("OS外観切替失敗")
-        } catch {
-            return .failed("OS外観切替エラー")
-        }
+        _ = try? await runProcess("/usr/bin/osascript", ["-e", script])
     }
 
     // MARK: - Process Helpers
@@ -282,31 +226,88 @@ public final class MacOSThemeTargetApplier: ThemeTargetApplying {
     public static func defaultRunProcess(
         executablePath: String,
         arguments: [String]
-    ) async throws -> ProcessExecutionResult {
-        try await withCheckedThrowingContinuation { continuation in
-            let process = Process()
-            let stderrPipe = Pipe()
-            process.executableURL = URL(fileURLWithPath: executablePath)
-            process.arguments = arguments
-            process.standardInput = FileHandle.nullDevice
-            process.standardOutput = FileHandle.nullDevice
-            process.standardError = stderrPipe
+    ) async throws {
+        try await runProcessWithTimeout(
+            executablePath: executablePath,
+            arguments: arguments,
+            timeout: defaultProcessTimeout
+        )
+    }
 
-            process.terminationHandler = { terminated in
-                let data = stderrPipe.fileHandleForReading.readDataToEndOfFile()
-                let stderr = String(data: data, encoding: .utf8) ?? ""
-                continuation.resume(
-                    returning: ProcessExecutionResult(
-                        terminationStatus: terminated.terminationStatus,
-                        stderr: stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-                    )
-                )
+    static func runProcessWithTimeout(
+        executablePath: String,
+        arguments: [String],
+        timeout: Duration
+    ) async throws {
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            group.addTask {
+                try await spawnProcess(executablePath: executablePath, arguments: arguments)
+            }
+            group.addTask {
+                try await Task.sleep(for: timeout)
+                throw CancellationError()
             }
 
-            do {
-                try process.run()
-            } catch {
-                continuation.resume(throwing: error)
+            defer { group.cancelAll() }
+            try await group.next()
+        }
+    }
+
+    private static func spawnProcess(
+        executablePath: String,
+        arguments: [String]
+    ) async throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: executablePath)
+        process.arguments = arguments
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+
+        struct ProcessState {
+            var cancelled = false
+            var resumed = false
+        }
+        let state = OSAllocatedUnfairLock(initialState: ProcessState())
+
+        @Sendable func resumeOnce(_ action: () -> Void) {
+            let shouldResume = state.withLock { current -> Bool in
+                guard !current.resumed else { return false }
+                current.resumed = true
+                return true
+            }
+            if shouldResume {
+                action()
+            }
+        }
+
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                process.terminationHandler = { _ in
+                    resumeOnce { continuation.resume() }
+                }
+
+                let alreadyCancelled = state.withLock { $0.cancelled }
+                if alreadyCancelled || Task.isCancelled {
+                    resumeOnce { continuation.resume(throwing: CancellationError()) }
+                    return
+                }
+
+                do {
+                    try process.run()
+                } catch {
+                    resumeOnce { continuation.resume(throwing: error) }
+                    return
+                }
+
+                if state.withLock({ $0.cancelled }), process.isRunning {
+                    process.terminate()
+                }
+            }
+        } onCancel: {
+            state.withLock { $0.cancelled = true }
+            if process.isRunning {
+                process.terminate()
             }
         }
     }

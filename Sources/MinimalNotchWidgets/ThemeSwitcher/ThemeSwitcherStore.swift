@@ -75,7 +75,7 @@ public final class ThemeSwitcherStore {
         applyTask?.cancel()
 
         let task = Task { [applier] in
-            _ = await applier.apply(preset: preset, targets: targets)
+            await applier.apply(preset: preset, targets: targets)
         }
         applyTask = task
         return task

@@ -36,7 +36,7 @@ public struct ThemeSwitcherView: View {
             targetToggleChip(
                 for: .macOSAppearance,
                 label: "OS外観追従",
-                leadingIconName: ThemeTarget.macOSAppearance.iconName,
+                leadingIconName: "circle.lefthalf.filled",
                 help: "選択テーマのライト / ダークに合わせて macOS の外観モードも切り替える"
             )
         }

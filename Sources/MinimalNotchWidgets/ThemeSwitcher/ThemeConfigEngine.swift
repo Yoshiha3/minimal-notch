@@ -145,10 +145,8 @@ public enum ThemeConfigEngine {
         var bracketDepth = 0
 
         while index < end {
-            if let next = skipWhitespaceAndComments(in: content, from: index) {
-                index = next
-                if index >= end { break }
-            }
+            index = skipWhitespaceAndComments(in: content, from: index)
+            if index >= end { break }
 
             let ch = content[index]
             switch ch {
@@ -171,12 +169,12 @@ public enum ThemeConfigEngine {
                 index = afterString
 
                 if braceDepth == 1 && bracketDepth == 0 {
-                    let afterKey = skipWhitespaceAndComments(in: content, from: index) ?? index
+                    let afterKey = skipWhitespaceAndComments(in: content, from: index)
                     if afterKey < end && content[afterKey] == ":" {
                         let valueStart = skipWhitespaceAndComments(
                             in: content,
                             from: content.index(after: afterKey)
-                        ) ?? content.index(after: afterKey)
+                        )
                         guard let valueEnd = scanJSONValueEnd(in: content, from: valueStart) else {
                             return nil
                         }
@@ -197,7 +195,7 @@ public enum ThemeConfigEngine {
     private static func findFirstNonCommentChar(in content: String, target: Character) -> String.Index? {
         var index = content.startIndex
         while index < content.endIndex {
-            index = skipWhitespaceAndComments(in: content, from: index) ?? index
+            index = skipWhitespaceAndComments(in: content, from: index)
             if index >= content.endIndex { return nil }
             if content[index] == target { return index }
             index = content.index(after: index)
@@ -211,7 +209,7 @@ public enum ThemeConfigEngine {
         var braceDepth = 0
 
         while index < end {
-            index = skipWhitespaceAndComments(in: content, from: index) ?? index
+            index = skipWhitespaceAndComments(in: content, from: index)
             if index >= end { break }
             let ch = content[index]
             if ch == "\"" {
@@ -235,7 +233,7 @@ public enum ThemeConfigEngine {
     private static func hasSignificantJSONContent(in slice: Substring) -> Bool {
         var index = slice.startIndex
         while index < slice.endIndex {
-            index = skipWhitespaceAndComments(in: slice, from: index) ?? index
+            index = skipWhitespaceAndComments(in: slice, from: index)
             if index < slice.endIndex {
                 return true
             }
@@ -247,7 +245,7 @@ public enum ThemeConfigEngine {
         var index = slice.startIndex
         var lastSignificant: String.Index?
         while index < slice.endIndex {
-            index = skipWhitespaceAndComments(in: slice, from: index) ?? index
+            index = skipWhitespaceAndComments(in: slice, from: index)
             if index >= slice.endIndex { break }
             if slice[index] == "\"" {
                 guard let (_, after) = readJSONString(in: slice, from: index) else { break }
@@ -275,7 +273,7 @@ public enum ThemeConfigEngine {
     private static func skipWhitespaceAndComments<S: StringProtocol>(
         in text: S,
         from start: S.Index
-    ) -> S.Index? where S.Index == String.Index {
+    ) -> S.Index where S.Index == String.Index {
         var index = start
         let end = text.endIndex
 
@@ -367,7 +365,7 @@ public enum ThemeConfigEngine {
             var depth = 0
             var index = start
             while index < content.endIndex {
-                index = skipWhitespaceAndComments(in: content, from: index) ?? index
+                index = skipWhitespaceAndComments(in: content, from: index)
                 if index >= content.endIndex { return nil }
                 let ch = content[index]
                 if ch == "\"" {

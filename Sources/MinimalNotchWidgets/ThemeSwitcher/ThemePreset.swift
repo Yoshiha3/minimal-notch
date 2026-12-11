@@ -78,15 +78,6 @@ public enum ThemeTarget: String, CaseIterable, Sendable, Equatable, Hashable, Id
         case .macOSAppearance: "OS外観"
         }
     }
-
-    public var iconName: String {
-        switch self {
-        case .ghostty: "terminal"
-        case .vscode: "chevron.left.forwardslash.chevron.right"
-        case .neovim: "doc.text"
-        case .macOSAppearance: "circle.lefthalf.filled"
-        }
-    }
 }
 
 public struct ThemePreset: Sendable, Equatable, Identifiable {
@@ -97,9 +88,7 @@ public struct ThemePreset: Sendable, Equatable, Identifiable {
     public let appearance: ThemeAppearance
     public let ghosttyThemeName: String
     public let vscodeThemeName: String
-    public let vscodeExtensionID: String
     public let neovimColorscheme: String
-    public let neovimPluginName: String
     public let previewBase: ThemeRGBColor
     public let previewText: ThemeRGBColor
     public let previewAccent: ThemeRGBColor
@@ -138,9 +127,7 @@ public struct ThemePreset: Sendable, Equatable, Identifiable {
         appearance: .dark,
         ghosttyThemeName: "Catppuccin Mocha",
         vscodeThemeName: "Catppuccin Mocha",
-        vscodeExtensionID: "catppuccin.catppuccin-vsc",
         neovimColorscheme: "catppuccin-mocha",
-        neovimPluginName: "catppuccin",
         previewBase: ThemeRGBColor(hex: 0x1E1E2E),
         previewText: ThemeRGBColor(hex: 0xCDD6F4),
         previewAccent: ThemeRGBColor(hex: 0x89B4FA),
@@ -160,9 +147,7 @@ public struct ThemePreset: Sendable, Equatable, Identifiable {
         appearance: .dark,
         ghosttyThemeName: "Catppuccin Macchiato",
         vscodeThemeName: "Catppuccin Macchiato",
-        vscodeExtensionID: "catppuccin.catppuccin-vsc",
         neovimColorscheme: "catppuccin-macchiato",
-        neovimPluginName: "catppuccin",
         previewBase: ThemeRGBColor(hex: 0x24273A),
         previewText: ThemeRGBColor(hex: 0xCAD3F5),
         previewAccent: ThemeRGBColor(hex: 0x8AADF4),
@@ -182,9 +167,7 @@ public struct ThemePreset: Sendable, Equatable, Identifiable {
         appearance: .dark,
         ghosttyThemeName: "Catppuccin Frappe",
         vscodeThemeName: "Catppuccin Frappé",
-        vscodeExtensionID: "catppuccin.catppuccin-vsc",
         neovimColorscheme: "catppuccin-frappe",
-        neovimPluginName: "catppuccin",
         previewBase: ThemeRGBColor(hex: 0x303446),
         previewText: ThemeRGBColor(hex: 0xC6D0F5),
         previewAccent: ThemeRGBColor(hex: 0x8CAAEE),
@@ -204,9 +187,7 @@ public struct ThemePreset: Sendable, Equatable, Identifiable {
         appearance: .light,
         ghosttyThemeName: "Catppuccin Latte",
         vscodeThemeName: "Catppuccin Latte",
-        vscodeExtensionID: "catppuccin.catppuccin-vsc",
         neovimColorscheme: "catppuccin-latte",
-        neovimPluginName: "catppuccin",
         previewBase: ThemeRGBColor(hex: 0xEFF1F5),
         previewText: ThemeRGBColor(hex: 0x4C4F69),
         previewAccent: ThemeRGBColor(hex: 0x1E66F5),
@@ -228,9 +209,7 @@ public struct ThemePreset: Sendable, Equatable, Identifiable {
         appearance: .dark,
         ghosttyThemeName: "Rose Pine",
         vscodeThemeName: "Rosé Pine",
-        vscodeExtensionID: "mvllow.rose-pine",
         neovimColorscheme: "rose-pine-main",
-        neovimPluginName: "rose-pine",
         previewBase: ThemeRGBColor(hex: 0x191724),
         previewText: ThemeRGBColor(hex: 0xE0DEF4),
         previewAccent: ThemeRGBColor(hex: 0xC4A7E7),
@@ -250,9 +229,7 @@ public struct ThemePreset: Sendable, Equatable, Identifiable {
         appearance: .dark,
         ghosttyThemeName: "Rose Pine Moon",
         vscodeThemeName: "Rosé Pine Moon",
-        vscodeExtensionID: "mvllow.rose-pine",
         neovimColorscheme: "rose-pine-moon",
-        neovimPluginName: "rose-pine",
         previewBase: ThemeRGBColor(hex: 0x232136),
         previewText: ThemeRGBColor(hex: 0xE0DEF4),
         previewAccent: ThemeRGBColor(hex: 0xC4A7E7),
@@ -272,9 +249,7 @@ public struct ThemePreset: Sendable, Equatable, Identifiable {
         appearance: .light,
         ghosttyThemeName: "Rose Pine Dawn",
         vscodeThemeName: "Rosé Pine Dawn",
-        vscodeExtensionID: "mvllow.rose-pine",
         neovimColorscheme: "rose-pine-dawn",
-        neovimPluginName: "rose-pine",
         previewBase: ThemeRGBColor(hex: 0xFAF4ED),
         previewText: ThemeRGBColor(hex: 0x575279),
         previewAccent: ThemeRGBColor(hex: 0x907AA9),
@@ -296,9 +271,7 @@ public struct ThemePreset: Sendable, Equatable, Identifiable {
         appearance: .dark,
         ghosttyThemeName: "Nord",
         vscodeThemeName: "Nord",
-        vscodeExtensionID: "arcticicestudio.nord-visual-studio-code",
         neovimColorscheme: "nord",
-        neovimPluginName: "nord",
         previewBase: ThemeRGBColor(hex: 0x2E3440),
         previewText: ThemeRGBColor(hex: 0xECEFF4),
         previewAccent: ThemeRGBColor(hex: 0x88C0D0),
@@ -320,9 +293,7 @@ public struct ThemePreset: Sendable, Equatable, Identifiable {
         appearance: .dark,
         ghosttyThemeName: "Everforest Dark Med",
         vscodeThemeName: "Everforest Dark",
-        vscodeExtensionID: "reesew.everforest-theme",
         neovimColorscheme: "everforest",
-        neovimPluginName: "everforest",
         previewBase: ThemeRGBColor(hex: 0x2D353B),
         previewText: ThemeRGBColor(hex: 0xD3C6AA),
         previewAccent: ThemeRGBColor(hex: 0xA7C080),
@@ -342,9 +313,7 @@ public struct ThemePreset: Sendable, Equatable, Identifiable {
         appearance: .light,
         ghosttyThemeName: "Everforest Light Med",
         vscodeThemeName: "Everforest Light",
-        vscodeExtensionID: "reesew.everforest-theme",
         neovimColorscheme: "everforest",
-        neovimPluginName: "everforest",
         previewBase: ThemeRGBColor(hex: 0xFDF6E3),
         previewText: ThemeRGBColor(hex: 0x5C6A72),
         previewAccent: ThemeRGBColor(hex: 0x8DA101),
@@ -366,9 +335,7 @@ public struct ThemePreset: Sendable, Equatable, Identifiable {
         appearance: .dark,
         ghosttyThemeName: "Gruvbox Dark",
         vscodeThemeName: "Gruvbox Dark Medium",
-        vscodeExtensionID: "jdinhlife.gruvbox",
         neovimColorscheme: "gruvbox",
-        neovimPluginName: "gruvbox",
         previewBase: ThemeRGBColor(hex: 0x282828),
         previewText: ThemeRGBColor(hex: 0xEBDBB2),
         previewAccent: ThemeRGBColor(hex: 0xFABD2F),
@@ -388,9 +355,7 @@ public struct ThemePreset: Sendable, Equatable, Identifiable {
         appearance: .light,
         ghosttyThemeName: "Gruvbox Light",
         vscodeThemeName: "Gruvbox Light Medium",
-        vscodeExtensionID: "jdinhlife.gruvbox",
         neovimColorscheme: "gruvbox",
-        neovimPluginName: "gruvbox",
         previewBase: ThemeRGBColor(hex: 0xFBF1C7),
         previewText: ThemeRGBColor(hex: 0x3C3836),
         previewAccent: ThemeRGBColor(hex: 0xB57614),
@@ -401,21 +366,4 @@ public struct ThemePreset: Sendable, Equatable, Identifiable {
             ThemeRGBColor(hex: 0x9D0006),
         ]
     )
-}
-
-public enum ThemeTargetOutcome: Sendable, Equatable {
-    case applied
-    case appliedWithWarning(String)
-    case skipped(String)
-    case failed(String)
-}
-
-public struct ThemeTargetReport: Sendable, Equatable {
-    public let target: ThemeTarget
-    public let outcome: ThemeTargetOutcome
-
-    public init(target: ThemeTarget, outcome: ThemeTargetOutcome) {
-        self.target = target
-        self.outcome = outcome
-    }
 }

@@ -4,15 +4,9 @@ import Testing
 
 private actor MockThemeApplier: ThemeTargetApplying {
     private(set) var appliedCalls: [(ThemePreset, Set<ThemeTarget>)] = []
-    private let reports: [ThemeTargetReport]
 
-    init(reports: [ThemeTargetReport] = []) {
-        self.reports = reports
-    }
-
-    func apply(preset: ThemePreset, targets: Set<ThemeTarget>) async -> [ThemeTargetReport] {
+    func apply(preset: ThemePreset, targets: Set<ThemeTarget>) async {
         appliedCalls.append((preset, targets))
-        return reports
     }
 }
 
@@ -253,7 +247,7 @@ struct ThemeSwitcherTests {
 
     // MARK: - Applier Integration (Isolated Temp Dir)
 
-    @Test("MacOSThemeTargetApplier が Ghostty / VS Code / Neovim のファイル更新とライブ反映を行う")
+    @Test("MacOSThemeTargetApplier が Ghostty / VS Code / Neovim / OS外観を並列適用する")
     func applierUpdatesFilesAndLiveReloadsTargets() async throws {
         let fileManager = FileManager.default
         let tempHome = fileManager.temporaryDirectory
@@ -262,12 +256,10 @@ struct ThemeSwitcherTests {
 
         let ghosttyDir = tempHome.appendingPathComponent(".config/ghostty")
         let vscodeDir = tempHome.appendingPathComponent("Library/Application Support/Code/User")
-        let extensionsDir = tempHome.appendingPathComponent(".vscode/extensions/catppuccin.catppuccin-vsc-3.19.0")
         let nvimPluginsDir = tempHome.appendingPathComponent(".config/nvim/lua/plugins")
-        let nvimLazyDir = tempHome.appendingPathComponent(".local/share/nvim/lazy/catppuccin")
         let socketRoot = tempHome.appendingPathComponent("tmp/nvim.tester/abc123")
 
-        for dir in [ghosttyDir, vscodeDir, extensionsDir, nvimPluginsDir, nvimLazyDir, socketRoot] {
+        for dir in [ghosttyDir, vscodeDir, nvimPluginsDir, socketRoot] {
             try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
         }
 
@@ -287,6 +279,9 @@ struct ThemeSwitcherTests {
         return {
           {
             "LazyVim/LazyVim",
+            init = function()
+              vim.o.background = "dark"
+            end,
             opts = {
               colorscheme = "catppuccin",
             },
@@ -303,27 +298,21 @@ struct ThemeSwitcherTests {
             environment: ["PATH": "/usr/bin"],
             runProcess: { executable, args in
                 await recorded.record(executable, args)
-                return ProcessExecutionResult(terminationStatus: 0)
             },
             isProcessAlive: { pid in pid == 4242 },
             isExecutableFile: { $0 == "/opt/homebrew/bin/nvim" }
         )
 
-        let reports = await applier.apply(
+        await applier.apply(
             preset: .catppuccinLatte,
             targets: [.ghostty, .vscode, .neovim, .macOSAppearance]
         )
 
-        #expect(reports == [
-            ThemeTargetReport(target: .ghostty, outcome: .applied),
-            ThemeTargetReport(target: .vscode, outcome: .applied),
-            ThemeTargetReport(target: .neovim, outcome: .applied),
-            ThemeTargetReport(target: .macOSAppearance, outcome: .applied),
-        ])
-
         #expect(try String(contentsOf: ghosttyConfig, encoding: .utf8) == "theme = Catppuccin Latte\n")
         #expect(try String(contentsOf: vscodeSettings, encoding: .utf8).contains("\"workbench.colorTheme\": \"Catppuccin Latte\""))
-        #expect(try String(contentsOf: nvimColorscheme, encoding: .utf8).contains("colorscheme = \"catppuccin-latte\""))
+        let updatedNvim = try String(contentsOf: nvimColorscheme, encoding: .utf8)
+        #expect(updatedNvim.contains("colorscheme = \"catppuccin-latte\""))
+        #expect(updatedNvim.contains("vim.o.background = \"light\""))
 
         let calls = await recorded.calls
         let resolvedLiveSocketPath = liveSocket.resolvingSymlinksInPath().path
@@ -347,13 +336,6 @@ struct ThemeSwitcherTests {
         })
         // 死んだ PID のソケットには送らない
         #expect(!calls.contains { $0.1.contains(resolvedStaleSocketPath) })
-
-        // 未導入プラグイン（Rosé Pine）を選んだ場合は警告を返す
-        let roseReports = await applier.apply(preset: .rosePine, targets: [.vscode, .neovim])
-        #expect(roseReports == [
-            ThemeTargetReport(target: .vscode, outcome: .appliedWithWarning("VS Code: mvllow.rose-pine 未導入")),
-            ThemeTargetReport(target: .neovim, outcome: .appliedWithWarning("Neovim: rose-pine 未導入")),
-        ])
     }
 
     // MARK: - Store
@@ -361,12 +343,7 @@ struct ThemeSwitcherTests {
     @Test("ThemeSwitcherStore でテーマ選択すると設定永続化と非同期適用が動く")
     @MainActor
     func storePersistsPreferencesAndAppliesSelectedTheme() async {
-        let mockApplier = MockThemeApplier(reports: [
-            ThemeTargetReport(target: .ghostty, outcome: .applied),
-            ThemeTargetReport(target: .vscode, outcome: .applied),
-            ThemeTargetReport(target: .neovim, outcome: .applied),
-            ThemeTargetReport(target: .macOSAppearance, outcome: .applied),
-        ])
+        let mockApplier = MockThemeApplier()
         var savedPreferences: ThemeSwitcherPreferences?
 
         let store = ThemeSwitcherStore(
