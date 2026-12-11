@@ -17,7 +17,7 @@ MinimalNotchApp          (AppKitウィンドウ制御・マウス監視・画面
 | --- | --- | --- | --- |
 | `MinimalNotchCore` | Foundation / CoreGraphics（AppKit・SwiftUI非依存） | ノッチ領域計算（タブ別サイズ対応）、開閉・ピン留め・タブ選択状態マシン、データモデル | `MinimalNotchCoreTests`（主要対象） |
 | `MinimalNotchWidgets` | `MinimalNotchCore`, SwiftUI, Observation, Darwin / IOKit | `NotchWidget` プロトコル、各ウィジェットの純粋ロジック・OS 計測層・SwiftUI View | `MinimalNotchWidgetsTests`（ロジック対象） |
-| `MinimalNotchApp` | `MinimalNotchCore`, `MinimalNotchWidgets`, AppKit, SwiftUI | アプリ起動、物理ノッチ画面検出、`NSPanel` 制御、マウス座標監視、効果音再生、タブ・ウィジェット登録 | 手動確認（薄いシェルに留める） |
+| `MinimalNotchApp` | `MinimalNotchCore`, `MinimalNotchWidgets`, AppKit, SwiftUI, ScreenCaptureKit | アプリ起動、物理ノッチ画面検出、`NSPanel` 制御、マウス座標監視、画面キャプチャ・円形リビール演出、効果音再生、タブ・ウィジェット登録 | 手動確認（薄いシェルに留める） |
 
 ## 2. エントリーポイントからの呼び出しツリー
 
@@ -99,8 +99,11 @@ ThemeSwitcherWidget (NotchWidget)
  ├─ ThemeSwitcherView (SwiftUI)                                // アプリ対象・OS外観追従トグル＋5ファミリー12テーマの4列グリッド
  └─ ThemeSwitcherStore (@Observable / 選択状態・対象トグル管理)
      └─ selectTheme(_:)
-         ├─ ThemeTargetApplying (MacOSThemeTargetApplier)      // [OS境界] Ghostty / VS Code / Neovim / macOS外観 へ非同期適用
-         │   └─ ThemeConfigEngine                              // [純粋関数] Ghostty/JSONC/Lua安全置換・ソケットPID解析・AppleScript生成
+         ├─ AnimatedThemeTargetApplier (ThemeTargetApplying)   // [デコレータ] 画面キャプチャ→適用→安定待機→円形リビールの制御
+         │   ├─ ThemeRevealGeometry                            // [純粋関数] ノッチ起点・ローカル座標・最大半径・待機時間・所要時間計算
+         │   ├─ ThemeTransitionPerforming (ThemeRevealTransitionController) // [App層OS境界] ScreenCaptureKit + CAShapeLayer円形リビール
+         │   └─ MacOSThemeTargetApplier                        // [OS境界] Ghostty / VS Code / Neovim / macOS外観 へ非同期適用
+         │       └─ ThemeConfigEngine                          // [純粋関数] Ghostty/JSONC/Lua安全置換・ソケットPID解析・AppleScript生成
          └─ onPreferencesChanged -> ThemeSwitcherPreferences.save(to: .standard)
 ```
 
@@ -114,7 +117,7 @@ ThemeSwitcherWidget (NotchWidget)
   - `PomodoroEngine` / `PomodoroConfig`: `(タイマー状態, アクション/経過秒) -> (次状態, 完了イベント?)` の計算、時間調整・範囲クランプ・バリデーション、`MM:SS` フォーマット、コンパクト表示・通知データ生成
   - `SystemMonitorEngine`: CPU ティック差分・メモリページ使用量・GPU 使用率・バッテリー残量/状態/残時間フォーマット・履歴バッファ・負荷レベル判定
   - `AntigravityUsageEngine`: `agy usage --json` の JSON 解析・バケット並び替え・CLI パス解決・リセットカウントダウン整形・残量重要度判定
-  - `ThemeConfigEngine` / `ThemePreset`: Ghostty 設定の `theme = ...` 置換、VS Code JSONC のコメント・書式を保持したキー更新、LazyVim `colorscheme.lua` の置換、Neovim ソケット PID 解析・ライブ切替式生成、macOS 外観切替 AppleScript 生成
+  - `ThemeConfigEngine` / `ThemePreset` / `ThemeRevealGeometry`: Ghostty 設定の `theme = ...` 置換、VS Code JSONC のコメント・書式を保持したキー更新、LazyVim `colorscheme.lua` の置換、Neovim ソケット PID 解析・ライブ切替式生成、macOS 外観切替 AppleScript 生成、円形リビールの幾何・タイミング計算
 - **副作用・OS境界（App層／プロトコル背後へ隔離）**:
   - `ScreenDetector`: `NSScreen` からのディスプレイ情報取得
   - `NotchPanel` / `NotchWindowController`: `NSPanel` の生成・レベル設定・表示切替・最大サイズ固定枠管理・余白クリック透過
@@ -122,7 +125,8 @@ ThemeSwitcherWidget (NotchWidget)
   - `PomodoroStore` / `PomodoroConfig.load/save`: 1秒周期の `Task.sleep` によるタイマー駆動、`UserDefaults` への設定永続化
   - `MacOSSystemMetricsProvider` / `SystemMonitorStore`: Mach / IOKit / IOKit.ps 読み取りと 1.5 秒周期サンプリング
   - `CLIAGYUsageProvider` / `AntigravityUsageStore`: `agy usage --json` 非同期実行（タイムアウト・キャンセル制御）と 5 分周期更新
-  - `MacOSThemeTargetApplier` / `ThemeSwitcherStore`: 設定ファイル読み書き・`pkill -USR2`・`nvim --server --remote-expr`・`osascript`・`UserDefaults` 永続化
+  - `MacOSThemeTargetApplier` / `ThemeSwitcherStore` / `AnimatedThemeTargetApplier`: 設定ファイル読み書き・`pkill -USR2`・`nvim --server --remote-expr`・`osascript`・`UserDefaults` 永続化・トランジション進行管理
+  - `ThemeRevealTransitionController`: `ScreenCaptureKit` による画面キャプチャと `NSPanel` / `CAShapeLayer` の円形リビール演出
   - `SystemSoundPlayer`: `NSSound` による効果音再生
 
 ## 4. ディレクトリ構成
@@ -172,7 +176,8 @@ minimal-notch/
 │   │       ├── ThemeSwitcherStore.swift
 │   │       ├── ThemeSwitcherView.swift
 │   │       ├── ThemeSwitcherWidget.swift
-│   │       └── ThemeTargetApplier.swift
+│   │       ├── ThemeTargetApplier.swift
+│   │       └── ThemeTransition.swift
 │   └── MinimalNotchApp/
 │       ├── App/
 │       │   ├── MinimalNotchApp.swift
@@ -184,7 +189,8 @@ minimal-notch/
 │           ├── NotchPanel.swift
 │           ├── NotchViews.swift
 │           ├── NotchWindowController.swift
-│           └── ScreenDetector.swift
+│           ├── ScreenDetector.swift
+│           └── ThemeRevealTransitionController.swift
 └── Tests/
     ├── MinimalNotchCoreTests/
     │   ├── NotchGeometryTests.swift
