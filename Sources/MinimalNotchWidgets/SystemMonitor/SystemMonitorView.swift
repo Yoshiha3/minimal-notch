@@ -122,25 +122,11 @@ private struct CaelestiaGaugeCard: View {
                     iconFontSize: 10.5
                 )
 
-                Text(subtitle)
-                    .font(.system(size: 9.5, weight: .medium, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(
-                        isHighlightedPill
-                            ? accent
-                            : CaelestiaPalette.onSurfaceVariant
-                    )
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.76)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
-                    .frame(maxWidth: .infinity)
-                    .background(
-                        isHighlightedPill
-                            ? accent.opacity(0.18)
-                            : CaelestiaPalette.surfaceContainerHigh,
-                        in: Capsule()
-                    )
+                CaelestiaStatusPill(
+                    text: subtitle,
+                    accent: accent,
+                    isHighlighted: isHighlightedPill
+                )
             }
             .padding(.horizontal, 7)
             .padding(.vertical, 8)

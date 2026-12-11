@@ -157,32 +157,18 @@ private struct AntigravityGroupCard: View {
                                 iconFontSize: 10
                             )
 
-                            Text(
-                                isPlaceholder
+                            CaelestiaStatusPill(
+                                text: isPlaceholder
                                     ? "--"
                                     : AntigravityUsageEngine.formatResetCountdown(
                                         resetTime: bucket.resetTime,
                                         now: now,
                                         remainingFraction: bucket.remainingFraction
-                                    )
-                            )
-                            .font(.system(size: 9, weight: .medium, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(
-                                isHighlighted
-                                    ? accent
-                                    : CaelestiaPalette.onSurfaceVariant
-                            )
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2.5)
-                            .frame(maxWidth: .infinity)
-                            .background(
-                                isHighlighted
-                                    ? accent.opacity(0.18)
-                                    : CaelestiaPalette.surfaceContainerHigh,
-                                in: Capsule()
+                                    ),
+                                accent: accent,
+                                isHighlighted: isHighlighted,
+                                fontSize: 9,
+                                verticalPadding: 2.5
                             )
                         }
                         .frame(maxWidth: .infinity)
