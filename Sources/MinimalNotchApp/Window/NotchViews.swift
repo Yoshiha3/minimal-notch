@@ -300,14 +300,15 @@ private struct NotchTabBarView: View {
                 Button {
                     onSelectTab(tab.id)
                 } label: {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 4) {
                         Image(systemName: tab.iconName)
                             .font(.system(size: 10, weight: .semibold))
                         Text(tab.title)
                             .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                            .lineLimit(1)
                     }
                     .foregroundStyle(isSelected ? .white : .white.opacity(0.55))
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, 8)
                     .padding(.vertical, 4)
                     .background(
                         isSelected ? .white.opacity(0.16) : .clear,

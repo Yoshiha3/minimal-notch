@@ -108,7 +108,7 @@ macOS の物理ノッチ領域にマウスをホバーしたときだけ出現�
 - **負荷・残量レベルの視覚化**:
   - CPU / メモリ / GPU: 使用率が 65% 以上でアンバー、85% 以上でコーラルレッドへアクセントカラーを切り替え。
   - バッテリー: 放電中に残量が 30% 以下でアンバー、15% 以下でコーラルレッドへ切り替え（充電中・電源接続中は通常カラー）。
-- **タブサイズ**: ポモドーロタブ（`340 × 178`）に対し、システムモニタタブは 4 ゲージカードが見やすく収まる `504 × 214` で展開する。
+- **タブサイズ**: ポモドーロタブ（`376 × 178`）に対し、システムモニタタブは 4 ゲージカードが見やすく収まる `504 × 214` で展開する。
 - **コンパクト表示**: ノッチ右側へのコンパクト表示は行わない（`nil` を返す）。
 
 ## 7. Antigravity クォータウィジェット
@@ -125,4 +125,25 @@ macOS の物理ノッチ領域にマウスをホバーしたときだけ出現�
 - **残量レベルの視覚化**:
   - 残量が 30% 以下でアンバー、15% 以下でコーラルレッドへアクセントカラーを切り替える。
 - **タブサイズ**: `504 × 224` で展開する（システムモニタタブと同幅で滑らかに遷移）。
+- **コンパクト表示**: ノッチ右側へのコンパクト表示は行わない（`nil` を返す）。
+
+## 8. テーマ切り替えウィジェット
+
+### 基本仕様
+
+- **収録プリセット（全 5 ファミリー・12 テーマ、ダーク・ライト両対応）**:
+  - **Catppuccin**: Mocha（Dark）/ Macchiato（Dark）/ Frappé（Dark）/ Latte（Light）
+  - **Rosé Pine**: Main（Dark）/ Moon（Dark）/ Dawn（Light）
+  - **Nord**: Nord（Dark）
+  - **Everforest**: Dark / Light
+  - **Gruvbox**: Dark / Light
+- **対象アプリ・OS外観の一括適用とトグル**:
+  - パネル上部に、左側へアプリ対象トグル（**Ghostty** / **VS Code** / **Neovim**）、右側へ **OS外観追従** トグルを配置し、それぞれの ON / OFF を `UserDefaults` へ永続化する（初期値はアプリ 3 種が ON、OS外観追従は OFF）。
+  - **Ghostty**: `~/.config/ghostty/config`（未存在時は `~/Library/Application Support/com.mitchellh.ghostty/` を順に解決）の `theme = ...` 行を書き換え、起動中の Ghostty へ `SIGUSR2` を送信してリロードする。
+  - **VS Code**: `~/Library/Application Support/Code/User/settings.json` のコメントや書式（JSONC）を壊さずに `"workbench.colorTheme"` を更新する。手動切替が OS 外観設定で上書きされないよう `"window.autoDetectColorScheme": true` の場合は `false` へ変更し、対応する `preferredDarkColorTheme` / `preferredLightColorTheme` も存在すれば同期する。
+  - **Neovim（LazyVim 対応）**: `~/.config/nvim/lua/plugins/colorscheme.lua` の `colorscheme = "..."` および `vim.o.background = "..."` をコメントや書式を保ったまま書き換える。さらに `$TMPDIR/nvim.<user>` 配下の稼働中 Neovim ソケット（生存 PID のみ）を検出し、`nvim --server <socket> --remote-expr` で `background` と `colorscheme` をリアルタイム反映する。
+  - **OS外観追従（macOS）**: 有効時は選択されたテーマのライト / ダーク分類に応じて AppleScript（`System Events` の `appearance preferences`）経由で macOS のライト・ダークモードも連動切替する。
+- **minimal-notch 自身の見た目**:
+  - ノッチ UI 自身の背景・ウィジェット配色は既存の固定パレット（Caelestia ダーク）のまま変更せず、テーマカード内のみ各プリセットのプレビュー配色で表示する。
+- **タブサイズ**: `504 × 312` で展開する（システムモニタ・Antigravity タブと同幅で滑らかに遷移し、4 列 × 3 行で全 12 テーマを一覧表示）。
 - **コンパクト表示**: ノッチ右側へのコンパクト表示は行わない（`nil` を返す）。
