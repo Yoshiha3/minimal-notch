@@ -136,16 +136,12 @@ final class ThemeRevealTransitionController: ThemeTransitionPerforming {
                     display: display,
                     excludingWindows: excludedWindows
                 )
-                let configuration = SCStreamConfiguration()
-                configuration.width = request.pixelWidth
-                configuration.height = request.pixelHeight
-                configuration.showsCursor = false
-                configuration.capturesAudio = false
-
-                let image = try await SCScreenshotManager.captureImage(
-                    contentFilter: filter,
-                    configuration: configuration
-                )
+                guard let image = try await captureSingleDisplayImage(
+                    filter: filter,
+                    request: request
+                ) else {
+                    continue
+                }
                 results.append(
                     CapturedScreen(
                         frame: request.frame,
@@ -157,6 +153,45 @@ final class ThemeRevealTransitionController: ThemeTransitionPerforming {
             return results
         } catch {
             return []
+        }
+    }
+
+    private static func captureSingleDisplayImage(
+        filter: SCContentFilter,
+        request: ScreenSnapshotRequest
+    ) async throws -> CGImage? {
+        if #available(macOS 26.0, *) {
+            let configuration = SCScreenshotConfiguration()
+            configuration.width = request.pixelWidth
+            configuration.height = request.pixelHeight
+            configuration.showsCursor = false
+            configuration.ignoreShadows = false
+            configuration.ignoreClipping = false
+            configuration.includeChildWindows = true
+            configuration.displayIntent = .local
+            configuration.dynamicRange = .sdr
+
+            let output = try await SCScreenshotManager.captureScreenshot(
+                contentFilter: filter,
+                configuration: configuration
+            )
+            return output.sdrImage
+        } else {
+            let configuration = SCStreamConfiguration()
+            configuration.width = request.pixelWidth
+            configuration.height = request.pixelHeight
+            configuration.showsCursor = false
+            configuration.capturesAudio = false
+            configuration.ignoreShadowsDisplay = false
+            configuration.ignoreGlobalClipDisplay = false
+            if #available(macOS 14.2, *) {
+                configuration.includeChildWindows = true
+            }
+
+            return try await SCScreenshotManager.captureImage(
+                contentFilter: filter,
+                configuration: configuration
+            )
         }
     }
 }
