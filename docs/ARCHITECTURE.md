@@ -96,7 +96,7 @@ AntigravityUsageWidget (NotchWidget)
 
 ```text
 ThemeSwitcherWidget (NotchWidget)
- ├─ ThemeSwitcherView (SwiftUI)                                // アプリ対象・OS外観追従トグル＋Catppuccin/Rosé Pineカードグリッド
+ ├─ ThemeSwitcherView (SwiftUI)                                // アプリ対象・OS外観追従トグル＋5ファミリー12テーマの4列グリッド
  └─ ThemeSwitcherStore (@Observable / 選択状態・対象トグル管理)
      └─ selectTheme(_:)
          ├─ ThemeTargetApplying (MacOSThemeTargetApplier)      // [OS境界] Ghostty / VS Code / Neovim / macOS外観 へ非同期適用
