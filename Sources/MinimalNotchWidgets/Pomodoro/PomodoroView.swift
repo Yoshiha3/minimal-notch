@@ -9,8 +9,8 @@ public struct PomodoroView: View {
 
     private func accentColor(for phase: PomodoroPhase) -> Color {
         switch phase {
-        case .focus: CaelestiaPalette.pomodoroFocus
-        case .breakTime: CaelestiaPalette.pomodoroBreak
+        case .focus: Color(red: 1.0, green: 0.45, blue: 0.32)
+        case .breakTime: Color(red: 0.30, green: 0.82, blue: 0.68)
         }
     }
 

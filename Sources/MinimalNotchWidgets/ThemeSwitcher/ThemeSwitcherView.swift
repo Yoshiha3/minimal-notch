@@ -55,9 +55,6 @@ public struct ThemeSwitcherView: View {
     ) -> some View {
         let isEnabled = store.enabledTargets.contains(target)
         let accentColor = CaelestiaPalette.primary
-        let foregroundColor = isEnabled
-            ? (CaelestiaPalette.isLightCardSurface ? CaelestiaPalette.onNotch : accentColor)
-            : CaelestiaPalette.onNotchVariant.opacity(0.65)
         return Button {
             store.toggleTarget(target)
         } label: {
@@ -76,13 +73,13 @@ public struct ThemeSwitcherView: View {
                         .font(.system(size: 8.5, weight: .semibold))
                 }
             }
-            .foregroundStyle(foregroundColor)
+            .foregroundStyle(isEnabled ? accentColor : CaelestiaPalette.onSurfaceVariant.opacity(0.65))
             .padding(.horizontal, 7)
             .padding(.vertical, 3)
             .background(
                 isEnabled
-                    ? accentColor.opacity(CaelestiaPalette.isLightCardSurface ? 0.32 : 0.16)
-                    : CaelestiaPalette.notchControlSurface.opacity(0.75),
+                    ? accentColor.opacity(0.16)
+                    : CaelestiaPalette.surfaceContainerHigh.opacity(0.75),
                 in: Capsule()
             )
             .overlay(
@@ -100,7 +97,7 @@ public struct ThemeSwitcherView: View {
         return VStack(alignment: .leading, spacing: 4) {
             Text(family.displayName)
                 .font(.system(size: 9.5, weight: .semibold, design: .rounded))
-                .foregroundStyle(CaelestiaPalette.onNotchVariant)
+                .foregroundStyle(CaelestiaPalette.onSurfaceVariant)
                 .padding(.horizontal, 2)
 
             HStack(spacing: 7) {
@@ -122,7 +119,7 @@ private struct ThemePresetCard: View {
     let onSelect: () -> Void
 
     private var accentColor: Color {
-        preset.notchPalette.primary.color
+        preset.previewAccent.color
     }
 
     var body: some View {

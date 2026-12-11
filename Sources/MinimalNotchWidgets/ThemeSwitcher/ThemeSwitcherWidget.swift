@@ -14,13 +14,11 @@ public final class ThemeSwitcherWidget: NotchWidget {
     public init(
         preferences: ThemeSwitcherPreferences = .default,
         applier: any ThemeTargetApplying = MacOSThemeTargetApplier(),
-        appearanceStore: NotchAppearanceStore = .shared,
         onPreferencesChanged: ((ThemeSwitcherPreferences) -> Void)? = nil
     ) {
         self.store = ThemeSwitcherStore(
             preferences: preferences,
             applier: applier,
-            appearanceStore: appearanceStore,
             onPreferencesChanged: onPreferencesChanged
         )
     }

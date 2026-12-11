@@ -1,100 +1,19 @@
-import Observation
 import SwiftUI
 
-public struct ThemeRGBColor: Sendable, Equatable, Hashable {
-    public let red: Double
-    public let green: Double
-    public let blue: Double
-
-    public init(red: Double, green: Double, blue: Double) {
-        self.red = red
-        self.green = green
-        self.blue = blue
-    }
-
-    public init(hex: UInt32) {
-        self.red = Double((hex >> 16) & 0xFF) / 255.0
-        self.green = Double((hex >> 8) & 0xFF) / 255.0
-        self.blue = Double(hex & 0xFF) / 255.0
-    }
-
-    public var color: Color {
-        Color(red: red, green: green, blue: blue)
-    }
-}
-
-public struct NotchThemePalette: Sendable, Equatable {
-    public let surfaceContainer: ThemeRGBColor
-    public let surfaceContainerHigh: ThemeRGBColor
-    public let onSurface: ThemeRGBColor
-    public let onSurfaceVariant: ThemeRGBColor
-    public let primary: ThemeRGBColor
-    public let secondary: ThemeRGBColor
-    public let tertiary: ThemeRGBColor
-    public let battery: ThemeRGBColor
-    public let warning: ThemeRGBColor
-    public let error: ThemeRGBColor
-    public let pomodoroFocus: ThemeRGBColor
-    public let pomodoroBreak: ThemeRGBColor
-    public let onNotch: ThemeRGBColor
-    public let onNotchVariant: ThemeRGBColor
-    public let notchControlSurface: ThemeRGBColor
-    public let isLightCardSurface: Bool
-
-    public static let caelestiaDefault = NotchThemePalette(
-        surfaceContainer: ThemeRGBColor(red: 0.105, green: 0.100, blue: 0.140),
-        surfaceContainerHigh: ThemeRGBColor(red: 0.160, green: 0.152, blue: 0.212),
-        onSurface: ThemeRGBColor(red: 0.935, green: 0.922, blue: 0.975),
-        onSurfaceVariant: ThemeRGBColor(red: 0.675, green: 0.655, blue: 0.755),
-        primary: ThemeRGBColor(red: 0.72, green: 0.77, blue: 1.00),
-        secondary: ThemeRGBColor(red: 0.87, green: 0.72, blue: 1.00),
-        tertiary: ThemeRGBColor(red: 0.56, green: 0.90, blue: 0.80),
-        battery: ThemeRGBColor(red: 0.66, green: 0.91, blue: 0.65),
-        warning: ThemeRGBColor(red: 0.98, green: 0.79, blue: 0.45),
-        error: ThemeRGBColor(red: 1.00, green: 0.66, blue: 0.63),
-        pomodoroFocus: ThemeRGBColor(red: 1.0, green: 0.45, blue: 0.32),
-        pomodoroBreak: ThemeRGBColor(red: 0.30, green: 0.82, blue: 0.68),
-        onNotch: ThemeRGBColor(red: 0.935, green: 0.922, blue: 0.975),
-        onNotchVariant: ThemeRGBColor(red: 0.675, green: 0.655, blue: 0.755),
-        notchControlSurface: ThemeRGBColor(red: 0.160, green: 0.152, blue: 0.212),
-        isLightCardSurface: false
-    )
-}
-
-@MainActor
-@Observable
-public final class NotchAppearanceStore {
-    public static let shared = NotchAppearanceStore()
-
-    public var palette: NotchThemePalette
-
-    public init(palette: NotchThemePalette = .caelestiaDefault) {
-        self.palette = palette
-    }
-}
-
-@MainActor
 enum CaelestiaPalette {
-    static var palette: NotchThemePalette { NotchAppearanceStore.shared.palette }
+    // Material Design 3 dark tonal surface hierarchy inspired by Caelestia Shell
+    static let surfaceContainer = Color(red: 0.105, green: 0.100, blue: 0.140)
+    static let surfaceContainerHigh = Color(red: 0.160, green: 0.152, blue: 0.212)
+    static let onSurface = Color(red: 0.935, green: 0.922, blue: 0.975)
+    static let onSurfaceVariant = Color(red: 0.675, green: 0.655, blue: 0.755)
 
-    static var surfaceContainer: Color { palette.surfaceContainer.color }
-    static var surfaceContainerHigh: Color { palette.surfaceContainerHigh.color }
-    static var onSurface: Color { palette.onSurface.color }
-    static var onSurfaceVariant: Color { palette.onSurfaceVariant.color }
-
-    static var primary: Color { palette.primary.color }
-    static var secondary: Color { palette.secondary.color }
-    static var tertiary: Color { palette.tertiary.color }
-    static var battery: Color { palette.battery.color }
-    static var warning: Color { palette.warning.color }
-    static var error: Color { palette.error.color }
-
-    static var pomodoroFocus: Color { palette.pomodoroFocus.color }
-    static var pomodoroBreak: Color { palette.pomodoroBreak.color }
-    static var onNotch: Color { palette.onNotch.color }
-    static var onNotchVariant: Color { palette.onNotchVariant.color }
-    static var notchControlSurface: Color { palette.notchControlSurface.color }
-    static var isLightCardSurface: Bool { palette.isLightCardSurface }
+    // Material You pastel tonal accents
+    static let primary = Color(red: 0.72, green: 0.77, blue: 1.00)
+    static let secondary = Color(red: 0.87, green: 0.72, blue: 1.00)
+    static let tertiary = Color(red: 0.56, green: 0.90, blue: 0.80)
+    static let battery = Color(red: 0.66, green: 0.91, blue: 0.65)
+    static let warning = Color(red: 0.98, green: 0.79, blue: 0.45)
+    static let error = Color(red: 1.00, green: 0.66, blue: 0.63)
 
     static func accentColor(severity: MetricSeverity, base: Color) -> Color {
         switch severity {

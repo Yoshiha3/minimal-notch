@@ -41,9 +41,9 @@ struct ThemeSwitcherTests {
         #expect(ThemePreset.catppuccinFrappe.vscodeThemeName == "Catppuccin Frappé")
         #expect(ThemePreset.catppuccinFrappe.neovimColorscheme == "catppuccin-frappe")
         #expect(ThemePreset.rosePineDawn.neovimColorscheme == "rose-pine-dawn")
-        #expect(ThemePreset.catppuccinLatte.notchPalette.isLightCardSurface == true)
-        #expect(ThemePreset.rosePineDawn.notchPalette.isLightCardSurface == true)
-        #expect(ThemePreset.rosePine.notchPalette.isLightCardSurface == false)
+        #expect(ThemePreset.catppuccinLatte.appearance == .light)
+        #expect(ThemePreset.rosePineDawn.appearance == .light)
+        #expect(ThemePreset.rosePine.appearance == .dark)
     }
 
     // MARK: - Ghostty Config
@@ -339,10 +339,9 @@ struct ThemeSwitcherTests {
 
     // MARK: - Store
 
-    @Test("ThemeSwitcherStore でテーマ選択するとパレット即時更新・設定永続化・非同期適用が動く")
+    @Test("ThemeSwitcherStore でテーマ選択すると設定永続化と非同期適用が動く")
     @MainActor
-    func storeUpdatesAppearanceAndPersistsPreferences() async {
-        let appearanceStore = NotchAppearanceStore()
+    func storePersistsPreferencesAndAppliesSelectedTheme() async {
         let mockApplier = MockThemeApplier(reports: [
             ThemeTargetReport(target: .ghostty, outcome: .applied),
             ThemeTargetReport(target: .vscode, outcome: .applied),
@@ -354,7 +353,6 @@ struct ThemeSwitcherTests {
         let store = ThemeSwitcherStore(
             preferences: .default,
             applier: mockApplier,
-            appearanceStore: appearanceStore,
             onPreferencesChanged: { savedPreferences = $0 }
         )
 
@@ -366,7 +364,6 @@ struct ThemeSwitcherTests {
         let task = store.selectTheme(.rosePineMoon)
 
         #expect(store.selectedThemeID == ThemePreset.rosePineMoon.id)
-        #expect(appearanceStore.palette == ThemePreset.rosePineMoon.notchPalette)
         #expect(savedPreferences == ThemeSwitcherPreferences(
             selectedThemeID: ThemePreset.rosePineMoon.id,
             enabledTargets: [.ghostty, .vscode, .neovim, .macOSAppearance]

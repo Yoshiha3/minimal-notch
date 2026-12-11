@@ -60,7 +60,7 @@ public struct AntigravityUsageView: View {
                     .frame(width: 12, height: 12)
                 Text(store.snapshot == nil ? "使用状況を取得中..." : "更新中...")
                     .font(.system(size: 10, weight: .medium, design: .rounded))
-                    .foregroundStyle(CaelestiaPalette.onNotchVariant)
+                    .foregroundStyle(CaelestiaPalette.onSurfaceVariant)
             } else if let errorMessage = store.errorMessage {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 9.5, weight: .semibold))
@@ -76,11 +76,11 @@ public struct AntigravityUsageView: View {
                 Text("残量表示 · \(AntigravityUsageEngine.formatUpdatedTime(lastUpdatedAt)) 更新")
                     .font(.system(size: 10, weight: .medium, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(CaelestiaPalette.onNotchVariant)
+                    .foregroundStyle(CaelestiaPalette.onSurfaceVariant)
             } else {
                 Text("Antigravity クォータ")
                     .font(.system(size: 10, weight: .medium, design: .rounded))
-                    .foregroundStyle(CaelestiaPalette.onNotchVariant)
+                    .foregroundStyle(CaelestiaPalette.onSurfaceVariant)
             }
 
             Spacer(minLength: 4)
@@ -96,12 +96,12 @@ public struct AntigravityUsageView: View {
                 }
                 .foregroundStyle(
                     store.isRefreshing
-                        ? CaelestiaPalette.onNotchVariant.opacity(0.5)
-                        : CaelestiaPalette.onNotch
+                        ? CaelestiaPalette.onSurfaceVariant.opacity(0.5)
+                        : CaelestiaPalette.onSurface
                 )
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
-                .background(CaelestiaPalette.notchControlSurface, in: Capsule())
+                .background(CaelestiaPalette.surfaceContainerHigh, in: Capsule())
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)

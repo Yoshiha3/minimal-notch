@@ -52,31 +52,23 @@ public final class ThemeSwitcherStore {
     public private(set) var enabledTargets: Set<ThemeTarget>
 
     private let applier: any ThemeTargetApplying
-    private let appearanceStore: NotchAppearanceStore
     private let onPreferencesChanged: ((ThemeSwitcherPreferences) -> Void)?
     private var applyTask: Task<Void, Never>?
 
     public init(
         preferences: ThemeSwitcherPreferences = .default,
         applier: any ThemeTargetApplying = MacOSThemeTargetApplier(),
-        appearanceStore: NotchAppearanceStore = .shared,
         onPreferencesChanged: ((ThemeSwitcherPreferences) -> Void)? = nil
     ) {
         self.selectedThemeID = preferences.selectedThemeID
         self.enabledTargets = preferences.enabledTargets
         self.applier = applier
-        self.appearanceStore = appearanceStore
         self.onPreferencesChanged = onPreferencesChanged
-
-        if let id = preferences.selectedThemeID, let preset = ThemePreset.preset(id: id) {
-            appearanceStore.palette = preset.notchPalette
-        }
     }
 
     @discardableResult
     public func selectTheme(_ preset: ThemePreset) -> Task<Void, Never> {
         selectedThemeID = preset.id
-        appearanceStore.palette = preset.notchPalette
         persistPreferences()
 
         let targets = enabledTargets
